@@ -16,6 +16,15 @@ on:
         type: boolean
         required: false
         default: false
+      sonar-project-key:
+        description: 'Clave del proyecto en SonarQube Cloud'
+        type: string
+        required: false
+        default: ''
+
+    secrets:
+      SONAR_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -43,6 +52,8 @@ jobs:
     steps:
       - name: Descargar código
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Configurar Java ${{ inputs.java-version }}
         uses: actions/setup-java@v6
@@ -56,3 +67,29 @@ jobs:
 
       - name: Compilar y ejecutar pruebas
         run: bash ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Guardar reportes de pruebas y cobertura
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-${{ inputs.service-name }}
+          path: |
+            ${{ inputs.service-name }}/target/surefire-reports/
+            ${{ inputs.service-name }}/target/site/jacoco/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Analizar con SonarQube Cloud
+        if: ${{ inputs.sonar-project-key != '' && github.event_name == 'push' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ inputs.sonar-project-key }}
+        run: >-
+          bash ./mvnw --batch-mode --no-transfer-progress
+          org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar
+          "-Dsonar.host.url=https://sonarcloud.io"
+          "-Dsonar.organization=$SONAR_ORGANIZATION"
+          "-Dsonar.projectKey=$SONAR_PROJECT_KEY"
+          "-Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml"
+          "-Dsonar.qualitygate.wait=true"

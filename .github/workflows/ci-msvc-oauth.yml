@@ -24,3 +24,6 @@ jobs:
     with:
       service-name: 'msvc-oauth'
       redis-enabled: true
+      sonar-project-key: 'msvc-oauth-key'
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
