@@ -1,0 +1,26 @@
+name: CI - eureka-server
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'eureka-server/**'
+      - '.github/workflows/ci-eureka-server.yml'
+      - '.github/workflows/reusable-java-ci.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'eureka-server/**'
+      - '.github/workflows/ci-eureka-server.yml'
+      - '.github/workflows/reusable-java-ci.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/reusable-java-ci.yml
+    with:
+      service-name: 'eureka-server'
+      redis-enabled: false

@@ -1,0 +1,13 @@
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6382
+  cloud:
+    config:
+      enabled: false
+eureka:
+  client:
+    enabled: false
+custom:
+  path: api/v1

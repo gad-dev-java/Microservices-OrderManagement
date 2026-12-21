@@ -3,6 +3,10 @@ spring:
     url: jdbc:h2:mem:testdb
     username: sa
     password: password
+  data:
+    redis:
+      host: localhost
+      port: 6382
   jpa:
     hibernate:
       ddl-auto: create-drop

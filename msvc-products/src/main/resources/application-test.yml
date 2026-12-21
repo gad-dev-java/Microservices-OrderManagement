@@ -1,4 +1,8 @@
 spring:
+  data:
+    redis:
+      host: localhost
+      port: 6382
   datasource:
     url: jdbc:h2:mem:testdb
     username: sa

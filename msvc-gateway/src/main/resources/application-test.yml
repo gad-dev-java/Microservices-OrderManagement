@@ -4,5 +4,11 @@ spring:
       resourceserver:
         jwt:
           enabled: false
+  cloud:
+    config:
+      enabled: false
 custom:
   path: /api/v1
+eureka:
+  client:
+    enabled: false

@@ -1,0 +1,58 @@
+name: Reusable Java Maven CI
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        required: true
+        type: string
+        description: 'Nombre de la carpeta del microservicio'
+      java-version:
+        required: false
+        type: string
+        default: '21'
+      redis-enabled:
+        description: 'Levantar Redis para las pruebas'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      redis:
+        image: ${{ inputs.redis-enabled && 'redis:7.0-alpine' || '' }}
+        ports:
+          - '6382:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: ./${{ inputs.service-name }}
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      - name: Configurar Java ${{ inputs.java-version }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: |
+            ${{ inputs.service-name }}/pom.xml
+            ${{ inputs.service-name }}/.mvn/wrapper/maven-wrapper.properties
+
+      - name: Compilar y ejecutar pruebas
+        run: bash ./mvnw --batch-mode --no-transfer-progress verify

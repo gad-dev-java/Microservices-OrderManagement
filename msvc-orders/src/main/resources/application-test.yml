@@ -1,22 +1,11 @@
 spring:
-  datasource:
-    url: jdbc:h2:mem:testdb
-    username: sa
-    password: password
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    properties:
-      hibernate:
-        format_sql: true
-        dialect: org.hibernate.dialect.H2Dialect
-    database-platform: org.hibernate.dialect.H2Dialect
-    show-sql: true
+  data:
+    redis:
+      host: localhost
+      port: 6382
   cloud:
     config:
       enabled: false
-  flyway:
-    enabled: false
 eureka:
   client:
     enabled: false
