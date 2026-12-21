@@ -68,8 +68,8 @@ otro archivo con `-EnvFile ruta/al/archivo.env`.
 Spring Boot inicia las bases de datos y Redis mediante los archivos Compose existentes.
 El script proporciona la ruta absoluta de ese Compose y sus variables de entorno.
 Los microservicios Java se ejecutan en el equipo y se conectan a los puertos publicados
-en `localhost`. Customer y products conservan `ddl-auto: none` y sus mecanismos actuales
-de preparacion de esquema.
+en `localhost`. Customer usa `ddl-auto: none`; products usa `ddl-auto: validate`
+y Flyway para crear y actualizar el esquema.
 
 El archivo `runtime/config-server.env` activa `SPRING_PROFILES_ACTIVE=git`.
 La URL, la rama y la clonacion al arrancar estan configuradas en
@@ -96,8 +96,9 @@ no carga automaticamente un archivo `.env` por existir en una carpeta.
 
 - Las credenciales `CUSTOMER_DB_*` y `PRODUCTS_DB_*` se usan tanto en el microservicio
   como para inicializar su base de datos en Compose.
-- `PRODUCTS_DB_ROOT_PASSWORD` es la contrasena del administrador de MySQL; el
-  microservicio usa `PRODUCTS_DB_USERNAME` y `PRODUCTS_DB_PASSWORD`.
+- Customer y products usan PostgreSQL 15 en desarrollo: customer publica el puerto
+  `5432` y products el `5433`. En Azure compartiran un servidor con bases y usuarios
+  separados. Products ya no necesita `PRODUCTS_DB_ROOT_PASSWORD`.
 - `ORDERS_MONGO_*` y `DETAILS_ORDER_MONGO_*` corresponden a los usuarios administradores
   que inicializa MongoDB. Su base de autenticacion es `admin`.
 - `OAUTH_CLIENT_SECRET` debe tener el mismo valor en `oauth.env` y `gateway.env`.
@@ -110,6 +111,24 @@ que ya tiene un volumen inicializado. En ese caso actualiza tambien la credencia
 en la base de datos; no es necesario borrar sus datos.
 
 ### Compose manual e imagenes Docker
+
+Products usa PostgreSQL con Flyway habilitado tanto en ejecucion como en sus pruebas
+de integracion. Su esquema utiliza `BIGINT` con identidad y UUID nativo. Las pruebas
+usan PostgreSQL 15 con Testcontainers y validan el esquema real, sin H2.
+
+La propuesta de despliegue en Azure, con PostgreSQL compartido y Redis administrado,
+esta en [docs/AZURE-PLAN.md](docs/AZURE-PLAN.md).
+
+La migracion de motor inicia una base PostgreSQL nueva y aplica `V1` y `V2` (20
+productos de ejemplo). No convierte automaticamente datos de una base MySQL previa.
+Si conservas datos de MySQL, exporta e importa sus productos manteniendo los UUID
+publicos, ajusta la secuencia de IDs tras importar y verifica conteos e importes antes
+de cambiar el servicio. Los volumenes anteriores no se borran ni se reutilizan para
+PostgreSQL. Las migraciones actualizadas no deben ejecutarse contra MySQL.
+
+Para usar el perfil `git`, publica la configuracion PostgreSQL de `msvc-products.yml`
+del repositorio `configs-msvcs` junto con la version nueva del servicio. La version
+anterior de products espera MySQL, por lo que se deben coordinar ambos cambios.
 
 Para arrancar solo las dependencias de customer desde la raiz:
 

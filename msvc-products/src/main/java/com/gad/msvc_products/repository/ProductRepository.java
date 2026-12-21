@@ -17,7 +17,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Query("""
             SELECT p FROM Product p
-            WHERE (:name IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%')))
+            WHERE (CAST(:name AS string) IS NULL
+                OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:name AS string), '%')))
             AND (:minPrice IS NULL OR p.price >= :minPrice)
             AND (:maxPrice IS NULL OR p.price <= :maxPrice)
             AND (:stock IS NULL OR p.stock >= :stock)

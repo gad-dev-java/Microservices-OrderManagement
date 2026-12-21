@@ -1,17 +1,16 @@
 services:
-  mysql-msvc-products:
-    image: mysql:8.0
-    container_name: mysql-msvc-products
+  postgres-msvc-products:
+    image: postgres:15
+    container_name: postgres-msvc-products
     restart: always
     environment:
-      MYSQL_DATABASE: msvc-products
-      MYSQL_PASSWORD: ${PRODUCTS_DB_PASSWORD:?Define PRODUCTS_DB_PASSWORD en el archivo .env}
-      MYSQL_ROOT_PASSWORD: ${PRODUCTS_DB_ROOT_PASSWORD:?Define PRODUCTS_DB_ROOT_PASSWORD en el archivo .env}
-      MYSQL_USER: ${PRODUCTS_DB_USERNAME:?Define PRODUCTS_DB_USERNAME en el archivo .env}
+      POSTGRES_DB: msvc-products
+      POSTGRES_PASSWORD: ${PRODUCTS_DB_PASSWORD:?Define PRODUCTS_DB_PASSWORD en el archivo .env}
+      POSTGRES_USER: ${PRODUCTS_DB_USERNAME:?Define PRODUCTS_DB_USERNAME en el archivo .env}
     ports:
-      - "3306:3306"
+      - "5433:5432"
     volumes:
-      - mysql_data_msvc-products:/var/lib/mysql
+      - postgres_data_msvc-products:/var/lib/postgresql/data
 
   redis-msvc-products:
     image: redis:7.0-alpine
@@ -22,10 +21,10 @@ services:
     volumes:
       - redis_data_msvc-products:/data
     depends_on:
-      - mysql-msvc-products
+      - postgres-msvc-products
 
 volumes:
-  mysql_data_msvc-products:
+  postgres_data_msvc-products:
   redis_data_msvc-products:
 
 

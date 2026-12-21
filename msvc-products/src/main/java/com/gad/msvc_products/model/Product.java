@@ -21,13 +21,13 @@ public class Product {
     private Long id;
 
     @Column(name = "uuid_product", nullable = false, unique = true)
-    @ColumnDefault("UUID_TO_BIN(UUID())")
+    @ColumnDefault("gen_random_uuid()")
     private UUID uuid;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 200)
     private String name;
 
-    @Column(nullable = false)
+    @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
     @Column(nullable = false)
