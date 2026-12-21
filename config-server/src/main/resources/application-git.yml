@@ -5,7 +5,7 @@ spring:
     config:
       server:
         git:
-          uri: https://github.com/kayron987123/configs-msvcs
+          uri: https://github.com/gad-dev-java/configs-msvcs
           default-label: master
           clone-on-start: true
 server:

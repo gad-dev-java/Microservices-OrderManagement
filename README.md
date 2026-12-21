@@ -3,7 +3,7 @@
 ## Configuracion local con archivos `.env`
 
 Config Server usa el perfil `git` para leer los YAML del repositorio remoto
-`https://github.com/kayron987123/configs-msvcs`, rama `master`. Esos YAML contienen
+`https://github.com/gad-dev-java/configs-msvcs`, rama `master`. Esos YAML contienen
 referencias como `${CUSTOMER_DB_PASSWORD}`. Cada microservicio recibe sus propios
 valores al arrancar; Config Server no necesita las contrasenas de las bases de datos
 ni la clave privada de OAuth. La copia en `config-server/src/main/resources/config`
