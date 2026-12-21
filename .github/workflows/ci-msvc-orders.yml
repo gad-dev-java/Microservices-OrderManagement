@@ -25,5 +25,7 @@ jobs:
       service-name: 'msvc-orders'
       redis-enabled: true
       sonar-project-key: 'msvc-orders-key'
+      docker-publish: true
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

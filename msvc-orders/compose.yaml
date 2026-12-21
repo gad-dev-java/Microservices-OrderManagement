@@ -4,8 +4,8 @@ services:
     container_name: mongodb-msvc-orders
     restart: always
     environment:
-      MONGO_INITDB_ROOT_USERNAME: gad-dev
-      MONGO_INITDB_ROOT_PASSWORD: 12345
+      MONGO_INITDB_ROOT_USERNAME: ${ORDERS_MONGO_USERNAME:?Define ORDERS_MONGO_USERNAME en el archivo .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${ORDERS_MONGO_PASSWORD:?Define ORDERS_MONGO_PASSWORD en el archivo .env}
       MONGO_INITDB_DATABASE: msvc-orders
     ports:
       - "27017:27017"

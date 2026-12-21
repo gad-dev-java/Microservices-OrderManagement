@@ -9,7 +9,7 @@ spring:
           client-gateway-app:
             provider: spring
             client-id: client-gateway-app
-            client-secret: 12345
+            client-secret: ${OAUTH_CLIENT_SECRET}
             authorization-grant-type: authorization_code
             redirect-uri: http://localhost:8080/login/oauth2/code/client-gateway-app
             scope:

@@ -1,15 +1,7 @@
-FROM eclipse-temurin:21.0.7_6-jdk-alpine-3.21
+FROM eclipse-temurin:21-jre
 
-EXPOSE 8888
-WORKDIR /root
-COPY ./pom.xml /root
-COPY ./.mvn /root/.mvn
-COPY ./mvnw /root
+WORKDIR /app
 
-RUN ./mvnw dependency:go-offline
+COPY target/*.jar app.jar
 
-COPY ./src /root/src
-
-RUN ./mvnw clean install -DskipTests
-
-ENTRYPOINT ["java", "-jar", "/root/target/config-server-0.0.1-SNAPSHOT.jar"]
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

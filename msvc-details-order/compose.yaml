@@ -4,8 +4,8 @@ services:
     container_name: mongodb-msvc-details-order
     restart: always
     environment:
-      MONGO_INITDB_ROOT_USERNAME: gad-dev
-      MONGO_INITDB_ROOT_PASSWORD: 12345
+      MONGO_INITDB_ROOT_USERNAME: ${DETAILS_ORDER_MONGO_USERNAME:?Define DETAILS_ORDER_MONGO_USERNAME en el archivo .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${DETAILS_ORDER_MONGO_PASSWORD:?Define DETAILS_ORDER_MONGO_PASSWORD en el archivo .env}
       MONGO_INITDB_DATABASE: msvc-details-order
     ports:
       - "27018:27017"

@@ -5,9 +5,9 @@ services:
     restart: always
     environment:
       MYSQL_DATABASE: msvc-products
-      MYSQL_PASSWORD: 123456
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_USER: gad-dev
+      MYSQL_PASSWORD: ${PRODUCTS_DB_PASSWORD:?Define PRODUCTS_DB_PASSWORD en el archivo .env}
+      MYSQL_ROOT_PASSWORD: ${PRODUCTS_DB_ROOT_PASSWORD:?Define PRODUCTS_DB_ROOT_PASSWORD en el archivo .env}
+      MYSQL_USER: ${PRODUCTS_DB_USERNAME:?Define PRODUCTS_DB_USERNAME en el archivo .env}
     ports:
       - "3306:3306"
     volumes:

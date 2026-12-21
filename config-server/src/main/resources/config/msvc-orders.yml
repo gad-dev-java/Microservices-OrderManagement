@@ -1,4 +1,6 @@
 spring:
+  cache:
+    type: redis
   data:
     redis:
       host: localhost
@@ -6,13 +8,12 @@ spring:
       connect-timeout: 2000
       client-type: jedis
     mongodb:
-      host: localhost
+      host: ${ORDERS_MONGO_HOST:localhost}
       port: 27017
       database: msvc-orders
-      username: gad-dev
-      password: 12345
-    cache:
-      type: redis
+      username: ${ORDERS_MONGO_USERNAME}
+      password: ${ORDERS_MONGO_PASSWORD}
+      authentication-database: admin
   docker:
     compose:
       file: ./msvc-orders/compose.yaml
@@ -29,7 +30,7 @@ server:
 
 rsa:
   key:
-    public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAredepgy3Z3iL/xl48Bu52B4R8Zd8ZgFZeTOGl89v7Z3QI9QlTVXtkE4LbaUuAgQrByDi0Hp5uqGgQi1iYOaV/bQW0rO1uv0QmIXER65XQzzlomR+nYDEDUCBxc0PCYXv+iKlLxVE2EtQ+PYICagqVM93hEfqYNcuGCLD39bqm2Z3VphbBeEq9XIbjDQE1RqxoFXWUUvD1ivmBY/kCmcIntKKQqUPpy9VdNFFy8IEAEbmO8uiquvoTyACg3wmkhnGdfaTHSdWwg2y1iBN5YWMDozg8CuVHO2FDJu83FlpBlhjrcgo8N+ANQfRVs2gwHyHM3+xYyijj5qoryBH+xNpqwIDAQAB
+    public-key: ${OAUTH_PUBLIC_KEY}
 
 custom:
   path: /api/v1

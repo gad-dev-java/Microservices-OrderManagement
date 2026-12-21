@@ -25,5 +25,7 @@ jobs:
       service-name: 'msvc-customer'
       redis-enabled: true
       sonar-project-key: 'msvc-customer-key'
+      docker-publish: true
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

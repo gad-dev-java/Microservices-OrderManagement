@@ -25,5 +25,7 @@ jobs:
       service-name: 'msvc-gateway'
       redis-enabled: false
       sonar-project-key: 'msvc-gateway-key'
+      docker-publish: true
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

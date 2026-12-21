@@ -1,4 +1,6 @@
 spring:
+  cache:
+    type: redis
   data:
     redis:
       host: localhost
@@ -6,13 +8,12 @@ spring:
       connect-timeout: 2000
       client-type: jedis
     mongodb:
-      host: localhost
+      host: ${DETAILS_ORDER_MONGO_HOST:localhost}
       port: 27018
       database: msvc-details-order
-      username: gad-dev
-      password: 12345
-    cache:
-      type: redis
+      username: ${DETAILS_ORDER_MONGO_USERNAME}
+      password: ${DETAILS_ORDER_MONGO_PASSWORD}
+      authentication-database: admin
   docker:
     compose:
       file: ./msvc-details-order/compose.yaml

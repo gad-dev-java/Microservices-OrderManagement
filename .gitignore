@@ -24,3 +24,9 @@
 hs_err_pid*
 replay_pid*
 
+# Local runtime credentials (templates can be committed)
+.env
+.env.*
+!.env.example
+/runtime/*.env
+

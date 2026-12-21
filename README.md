@@ -1,0 +1,135 @@
+# Microservices Order Management
+
+## Configuracion local con archivos `.env`
+
+Config Server usa el perfil `git` para leer los YAML del repositorio remoto
+`https://github.com/kayron987123/configs-msvcs`, rama `master`. Esos YAML contienen
+referencias como `${CUSTOMER_DB_PASSWORD}`. Cada microservicio recibe sus propios
+valores al arrancar; Config Server no necesita las contrasenas de las bases de datos
+ni la clave privada de OAuth. La copia en `config-server/src/main/resources/config`
+queda disponible para el perfil alternativo `native`.
+
+Los archivos reales estan en `runtime/*.env` y Git los ignora. Las plantillas
+`runtime/*.env.example` se pueden versionar. En esta copia de trabajo los archivos
+locales ya contienen los valores que se usaban antes de externalizar la configuracion.
+En un clon nuevo, copia cada plantilla a su nombre sin `.example` y completa los valores.
+
+| Servicio | Archivo local |
+| --- | --- |
+| config-server | `runtime/config-server.env` |
+| eureka-server | `runtime/eureka-server.env` |
+| msvc-customer | `runtime/customer.env` |
+| msvc-products | `runtime/products.env` |
+| msvc-orders | `runtime/orders.env` |
+| msvc-details-order | `runtime/details-order.env` |
+| msvc-oauth | `runtime/oauth.env` |
+| msvc-gateway | `runtime/gateway.env` |
+
+Los nombres distinguen mayusculas de minusculas en Linux. Usa una variable por linea
+(`NOMBRE=valor`), comentarios en lineas que empiecen por `#` y valores entre comillas
+simples si incluyen caracteres especiales. El script acepta comillas simples o dobles
+exteriores y trata el contenido como texto literal: no ejecuta comandos ni expande
+referencias a otras variables. No admite valores en varias lineas ni comentarios al
+final de una asignacion. Mantiene los valores fuera de sus mensajes.
+
+`CONFIG_SERVER_URL` indica la direccion de Config Server para cada cliente. Su valor
+local es `http://localhost:8888`; el `application.yml` usa esa variable en su importacion.
+
+### Arranque en Windows
+
+Necesitas JDK 21 y Docker Desktop en funcionamiento. Desde la raiz del repositorio,
+ejecuta cada servicio en una terminal PowerShell independiente:
+
+```powershell
+.\scripts\Start-Service.ps1 -Service config-server
+```
+
+Cuando Config Server haya arrancado, inicia Eureka:
+
+```powershell
+.\scripts\Start-Service.ps1 -Service eureka-server
+```
+
+Despues inicia los servicios de negocio, OAuth y, finalmente, gateway:
+
+```powershell
+.\scripts\Start-Service.ps1 -Service msvc-customer
+.\scripts\Start-Service.ps1 -Service msvc-products
+.\scripts\Start-Service.ps1 -Service msvc-orders
+.\scripts\Start-Service.ps1 -Service msvc-details-order
+.\scripts\Start-Service.ps1 -Service msvc-oauth
+.\scripts\Start-Service.ps1 -Service msvc-gateway
+```
+
+El script carga solo el archivo correspondiente al servicio, ejecuta su Maven Wrapper
+con `spring-boot:run` y restaura el entorno anterior al terminar. Puedes proporcionar
+otro archivo con `-EnvFile ruta/al/archivo.env`.
+
+Spring Boot inicia las bases de datos y Redis mediante los archivos Compose existentes.
+El script proporciona la ruta absoluta de ese Compose y sus variables de entorno.
+Los microservicios Java se ejecutan en el equipo y se conectan a los puertos publicados
+en `localhost`. Customer y products conservan `ddl-auto: none` y sus mecanismos actuales
+de preparacion de esquema.
+
+El archivo `runtime/config-server.env` activa `SPRING_PROFILES_ACTIVE=git`.
+La URL, la rama y la clonacion al arrancar estan configuradas en
+`config-server/src/main/resources/application-git.yml`. Config Server lee GitHub;
+no lee los cambios sin publicar de `D:\github\configs-msvcs`.
+
+La copia local de ese repositorio tambien se actualizo con los placeholders. Publica
+primero esos cambios en la rama `master` del repositorio de configuracion y luego
+arranca o reinicia Config Server. No subas los archivos `.env` alli. Para este
+repositorio publico no hace falta configurar un usuario ni un token de GitHub.
+
+Los archivos `.env` de los demas servicios se mantienen iguales: `CONFIG_SERVER_URL`
+apunta a Config Server, y sus credenciales y claves se resuelven dentro de cada
+microservicio. Config Server entrega las referencias `${VARIABLE}` desde GitHub.
+
+Si quieres usar los YAML incluidos en la aplicacion sin consultar GitHub, cambia
+temporalmente `SPRING_PROFILES_ACTIVE` a `native` en `runtime/config-server.env`.
+
+Si arrancas desde IntelliJ sin el script, configura las variables en la configuracion
+de ejecucion de cada servicio, incluido el perfil `git` en Config Server. Spring Boot
+no carga automaticamente un archivo `.env` por existir en una carpeta.
+
+### Valores que deben coincidir
+
+- Las credenciales `CUSTOMER_DB_*` y `PRODUCTS_DB_*` se usan tanto en el microservicio
+  como para inicializar su base de datos en Compose.
+- `PRODUCTS_DB_ROOT_PASSWORD` es la contrasena del administrador de MySQL; el
+  microservicio usa `PRODUCTS_DB_USERNAME` y `PRODUCTS_DB_PASSWORD`.
+- `ORDERS_MONGO_*` y `DETAILS_ORDER_MONGO_*` corresponden a los usuarios administradores
+  que inicializa MongoDB. Su base de autenticacion es `admin`.
+- `OAUTH_CLIENT_SECRET` debe tener el mismo valor en `oauth.env` y `gateway.env`.
+- `OAUTH_PUBLIC_KEY` debe coincidir en `customer.env`, `orders.env` y `oauth.env`.
+  `OAUTH_PRIVATE_KEY` solo se configura en `oauth.env`. El codigo actual espera las
+  claves RSA en Base64, en una sola linea y sin encabezados PEM.
+
+Cambiar una contrasena en el `.env` no cambia automaticamente la de una base de datos
+que ya tiene un volumen inicializado. En ese caso actualiza tambien la credencial
+en la base de datos; no es necesario borrar sus datos.
+
+### Compose manual e imagenes Docker
+
+Para arrancar solo las dependencias de customer desde la raiz:
+
+```powershell
+docker compose --env-file ./runtime/customer.env -f ./msvc-customer/compose.yaml up -d
+```
+
+Usa el archivo equivalente para products, orders o details-order. `--env-file` permite
+que Compose sustituya las referencias de su seccion `environment`.
+
+Al ejecutar una imagen Java, `docker run --env-file ...` o `env_file:` en el servicio
+Compose inyectan los valores en el contenedor. Los archivos preparados aqui contienen
+direcciones para ejecucion local de Java. Dentro de Docker debes configurar tambien
+la red y las direcciones de Config Server, Eureka, bases de datos y Redis: `localhost`
+corresponde al propio contenedor. Los Compose actuales levantan dependencias, no toda
+la aplicacion Java dentro de Docker.
+
+Las credenciales se proporcionan al ejecutar la aplicacion; no deben copiarse al
+Dockerfile, al JAR ni a los workflows que solo compilan y publican las imagenes.
+Los `.env` son archivos de texto locales, no un almacen cifrado. Para un despliegue
+puedes usar secretos montados como archivos con Spring `configtree:` o el gestor
+de secretos de tu plataforma. Externalizar los valores no los elimina del historial
+previo de Git; reemplaza las credenciales expuestas antes de usarlas en un entorno real.
