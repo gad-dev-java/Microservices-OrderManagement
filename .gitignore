@@ -29,4 +29,5 @@ replay_pid*
 .env.*
 !.env.example
 /runtime/*.env
+/runtime/aws/*.env
 

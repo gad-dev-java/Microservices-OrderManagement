@@ -5,7 +5,6 @@ import com.gad.msvc_customer.exception.*;
 import com.gad.msvc_customer.model.Permission;
 import com.gad.msvc_customer.model.Role;
 import com.gad.msvc_customer.service.CustomerService;
-import com.gad.msvc_customer.utils.UtilsMethods;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,13 +16,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.testcontainers.shaded.com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -361,7 +366,7 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.status").value(expectedStatus))
                 .andExpect(jsonPath("$.message").value(exceptionMessage))
                 .andExpect(jsonPath("$.data").isEmpty())
-                .andExpect(jsonPath("$.timestamp").value(UtilsMethods.dateTimeNowFormatted()))
+                .andExpect(hasRecentTimestamp())
                 .andExpect(jsonPath("$.errors").isEmpty());
 
         verify(customerService, times(1)).updateCustomer(anyString(), any());
@@ -381,7 +386,7 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.message").value("Error creating Key factory for RSA"))
                 .andExpect(jsonPath("$.data").isEmpty())
-                .andExpect(jsonPath("$.timestamp").value(UtilsMethods.dateTimeNowFormatted()))
+                .andExpect(hasRecentTimestamp())
                 .andExpect(jsonPath("$.errors").isEmpty());
 
         verify(customerService, times(1)).updateCustomer(anyString(), any());
@@ -479,5 +484,12 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.errors").isEmpty());
 
         verify(customerService, times(1)).updateCustomer(anyString(), any(CustomerUpdateRequest.class));
+    }
+    private ResultMatcher hasRecentTimestamp() {
+        return result -> {
+            String value = objectMapper.readTree(result.getResponse().getContentAsString()).get("timestamp").asText();
+            LocalDateTime timestamp = LocalDateTime.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            assertThat(timestamp).isCloseTo(LocalDateTime.now(), within(2, ChronoUnit.SECONDS));
+        };
     }
 }

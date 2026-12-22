@@ -5,8 +5,8 @@ spring:
     config:
       server:
         git:
-          uri: https://github.com/gad-dev-java/configs-msvcs
-          default-label: master
+          uri: ${CONFIG_GIT_URI:https://github.com/gad-dev-java/configs-msvcs}
+          default-label: ${CONFIG_GIT_LABEL:master}
           clone-on-start: true
 server:
   port: 8888

@@ -1,0 +1,20 @@
+spring:
+  cloud:
+    config:
+      server:
+        accept-empty: false
+server:
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState

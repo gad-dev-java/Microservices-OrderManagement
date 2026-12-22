@@ -7,6 +7,7 @@ import com.gad.msvc_oauth.exception.RsaPublicKeyParsingException;
 import com.gad.msvc_oauth.service.CustomerDetailsService;
 import com.gad.msvc_oauth.service.feign.CustomerServiceFeign;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
@@ -46,6 +47,7 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.util.StringUtils;
 
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
@@ -70,8 +72,11 @@ public class SecurityConfig {
     @Value("${client.secret}")
     private String clientSecret;
 
-    @Value("${server.hostname}")
-    private String hostName;
+    @Value("${client.redirect-uri:http://${server.hostname:127.0.0.1}:8080/login/oauth2/code/client-gateway-app}")
+    private String clientRedirectUri;
+
+    @Value("${spring.security.oauth2.authorizationserver.issuer:}")
+    private String issuer;
 
     @Bean
     @Order(1)
@@ -118,6 +123,7 @@ public class SecurityConfig {
             throws Exception {
         http
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/refresh").permitAll()
                         .anyRequest().authenticated()
                 )
@@ -141,7 +147,7 @@ public class SecurityConfig {
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-                .redirectUri("http://" + hostName + ":8080/login/oauth2/code/client-gateway-app")
+                .redirectUri(clientRedirectUri)
                 .scope(OidcScopes.OPENID)
                 .scope(OidcScopes.PROFILE)
                 .tokenSettings(tokenSettings)
@@ -152,13 +158,13 @@ public class SecurityConfig {
     }
 
     @Bean
-    JWKSource<SecurityContext> jwkSource() {
+    JWKSource<SecurityContext> jwkSource() throws JOSEException {
         RSAPublicKey publicKey = parsePublicKey(rsaKeyProperties.getPublicKey());
         RSAPrivateKey privateKey = parsePrivateKey(rsaKeyProperties.getPrivateKey());
 
         RSAKey rsaKey = new RSAKey.Builder(publicKey)
                 .privateKey(privateKey)
-                .keyID(UUID.randomUUID().toString())
+                .keyIDFromThumbprint()
                 .build();
 
         JWKSet jwkSet = new JWKSet(rsaKey);
@@ -194,7 +200,11 @@ public class SecurityConfig {
 
     @Bean
     AuthorizationServerSettings authorizationServerSettings() {
-        return AuthorizationServerSettings.builder().build();
+        AuthorizationServerSettings.Builder settings = AuthorizationServerSettings.builder();
+        if (StringUtils.hasText(issuer)) {
+            settings.issuer(issuer);
+        }
+        return settings.build();
     }
 
     @Bean

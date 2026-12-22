@@ -1,0 +1,45 @@
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+  reactive:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${spring.cloud.client.ip-address}:${server.port}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OAUTH_ISSUER_URI}
+      client:
+        registration:
+          client-gateway-app:
+            redirect-uri: ${OAUTH_CLIENT_REDIRECT_URI}
+        provider:
+          spring:
+            issuer-uri: ${OAUTH_ISSUER_URI}

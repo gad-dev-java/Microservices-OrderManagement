@@ -2,6 +2,16 @@
 
 Estado: plan de desarrollo; no se han aprovisionado recursos.
 
+Revision del paso 1 completada el 22 de diciembre de 2026:
+[comprobaciones y pendientes](AZURE-STEP-1.md). Canada Central es la region candidata
+para el laboratorio completo y temporal. Suscripcion activa, un entorno disponible
+y PostgreSQL B1ms anunciado. Faltan registrar Microsoft.DocumentDB, comprobar el
+saldo/vencimiento en Sponsorships y validar la admision final de Redis B0 y Free Tier.
+El objetivo actual es probar durante unas horas y retirar los recursos de pago al
+terminar, conservando antes los datos elegidos y confirmando el alcance del borrado.
+Las cifras mensuales mas abajo describen escenarios anteriores, no una nueva
+autorizacion para mantener los servicios encendidos entre pruebas.
+
 ## Base verificada
 
 - Java 21, Spring Boot 3.4.4 y ocho servicios con imagenes publicadas en Docker Hub.
@@ -75,17 +85,33 @@ identidad para despliegues con permisos limitados al entorno de desarrollo.
 
 ## Presupuesto y decisiones pendientes
 
-- Azure Managed Redis sera un servicio administrado, segun lo acordado. El catalogo
-  Retail Prices consultado mediante MCP muestra para East US el medidor B0 Cache
-  Instance a USD 0.016 por hora. Es una referencia de catalogo, no una cotizacion
-  de la solucion: comprobar SKU disponible, numero de instancias/nodos, HA, red,
-  configuracion final y precios vigentes antes de desplegar.
+- Alcance completo solicitado despues: revisar
+  [AZURE-FULL-PROJECT-COST.md](AZURE-FULL-PROJECT-COST.md). Para aprovechar DocumentDB
+  Free Tier y colocar todo en una sola region, evaluar Canada Central o Brazil South.
+  Con ocho aplicaciones, Canada Central y 60 h/mes, objetivo aproximado 65-70 USD/mes.
+  Las alternativas de seis aplicaciones o una VM requieren una decision distinta
+  de configuracion/operacion; no se ha cambiado la arquitectura ni creado recursos.
+- Consulta de regiones, cuotas y tarifas completada; ver
+  [AZURE-COST-REVIEW.md](AZURE-COST-REVIEW.md) para supuestos, resultados y limites.
+  Mexico Central es la candidata de menor coste comparada. East US no esta permitido
+  por la politica de esta suscripcion, por lo que se descarta la referencia anterior.
+- Los cuatro proveedores necesarios para esta revision se registraron con autorizacion
+  del usuario. Hay cuota para un entorno Container Apps por region permitida, sin uso.
+  PostgreSQL admite B1ms en Mexico Central, Canada Central y Brazil South; sigue
+  restringido en East US 2 y South Central US. La admision final del SKU Redis queda
+  pendiente; el catalogo y el precio no sustituyen la validacion de capacidad.
+- Azure Managed Redis sera administrado, segun lo acordado. En Mexico Central el
+  medidor B0 cuesta USD 0.0176 por hora y nodo. El presupuesto supone desarrollo
+  sin HA; validar SKU, disponibilidad y configuracion antes del despliegue.
 - Evaluar Azure DocumentDB Free Tier: la documentacion indica un cluster por
   suscripcion, 32 GB y disponibilidad en determinadas regiones. Confirmar que esta
   oferta se puede crear en esta suscripcion. No incluye backup/restore ni HA;
   se usara solo con datos de demostracion recuperables o exportados.
-- Pendiente estimar PostgreSQL con su almacenamiento y copias, Container Apps,
-  secretos y registros para la region aprobada. No asumir coste total cero.
+- Primera etapa: subtotal orientativo USD 52.44/mes con aplicaciones activas 120 h/mes
+  y datos permanentes; reservar aproximadamente USD 60/mes incluyendo un margen para
+  extras. Con las cuatro aplicaciones activas 730 h/mes, el subtotal sube a USD 192.98.
+  Los importes no garantizan el consumo real ni incorporan una gratuidad temporal
+  de PostgreSQL no confirmada. Verificar vigencia del saldo antes de desplegar.
 - Mantener replicas maximas acotadas y revisar el arranque de Java antes de decidir
   minimos de CPU/memoria o escalado a cero. Config Server y Eureka necesitan estar
   disponibles durante el arranque del resto. Escalar las aplicaciones a cero no

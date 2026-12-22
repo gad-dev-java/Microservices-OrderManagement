@@ -1,7 +1,7 @@
 spring:
   security:
     oauth2:
-      authorization server:
+      authorizationserver:
         issuer: http://localhost:9100
   cache:
     type: redis
