@@ -4,7 +4,9 @@ Estos pasos los ejecutas tu. Los archivos ya estan creados en `infra/aws/`;
 no necesitas volver a copiarlos desde el chat. Durante la preparacion se hicieron
 validaciones locales y consultas AWS, pero **no se crearon stacks ni recursos**.
 
-Usa **PowerShell 7** (`pwsh`) y la cuenta terminada en `4466`, perfil `default`.
+Usa **PowerShell 7** (`pwsh`) y el perfil local `ordermanagement`, conectado al
+proyecto que elegiste en AWS Settings. La cuenta validada para este laboratorio
+es la terminada en `4466`; se comprobara antes de desplegar.
 Todo recurso regional se crea en `us-east-2` (Ohio). CloudFront es global, con
 su origen privado en Ohio; no requiere crear un certificado en Virginia.
 
@@ -53,13 +55,37 @@ y las [politicas de cache](https://docs.aws.amazon.com/AmazonCloudFront/latest/D
 
 ## 1. Preparar la sesion y publicar previamente los cambios del paso 2
 
-En una ventana de PowerShell 7, copia:
+En una ventana de PowerShell 7, situate en el repositorio. Si aun no has iniciado
+sesion con el perfil `ordermanagement`, ejecuta:
 
 ```powershell
 Set-Location D:\github\Microservices-OrderManagement
 $ErrorActionPreference = 'Stop'
-$env:AWS_PROFILE = 'default'
+
+aws login --profile ordermanagement
+if ($LASTEXITCODE -ne 0) { throw 'Completa el inicio de sesion AWS antes de continuar.' }
+```
+
+Si aparece el mensaje `No AWS region has been configured` y la pregunta
+`AWS Region [us-east-1]:`, escribe **`us-east-2`** y pulsa Enter. Es Ohio, la
+region elegida para el laboratorio. El mensaje pide configurar el perfil nuevo;
+no indica que el inicio de sesion haya fallado.
+
+En el navegador, selecciona **el proyecto que creaste en AWS Settings** y completa
+el inicio de sesion. `ordermanagement` es el nombre local del perfil: la sesion
+que elijas determina a que cuenta/proyecto accedera. Cambiar de proyecto solo en
+la consola web no cambia automaticamente las credenciales de la terminal.
+
+Si ya completaste este inicio de sesion y sigue vigente, continua directamente
+con el siguiente bloque. En la misma ventana de PowerShell, configura el perfil
+y comprueba la cuenta:
+
+```powershell
+Set-Location D:\github\Microservices-OrderManagement
+$ErrorActionPreference = 'Stop'
+$env:AWS_PROFILE = 'ordermanagement'
 $env:AWS_DEFAULT_REGION = 'us-east-2'
+$env:AWS_REGION = 'us-east-2'
 $env:AWS_PAGER = ''
 $region = 'us-east-2'
 $foundation = 'om-lab-foundation'
@@ -70,6 +96,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Revisa la sesion AWS antes de continuar.' }
 . .\infra\aws\Common.ps1
 Assert-LabAccount
 ```
+
+Revisa el campo `Account` de `get-caller-identity`: debe corresponder a la cuenta
+terminada en `4466`. `Assert-LabAccount` detiene los scripts si la cuenta no
+coincide. Si tu nuevo proyecto tiene otra cuenta, primero hay que revisar su
+region, cuotas, permisos y credito, y despues adaptar esa comprobacion; no
+continues con los comandos de despliegue de esta guia para esa otra cuenta.
 
 Antes de iniciar recursos facturables, publica los cambios del paso 2 en ambos
 repositorios y espera a que los CI publiquen las imagenes Docker correspondientes.
