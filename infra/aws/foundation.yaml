@@ -1,0 +1,1535 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Disposable Ohio ECS/Fargate lab foundation: private network, data stores, discovery, secrets and IAM.
+  DELETE erases lab data. No application tasks yet.'
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    documentation: docs/AWS-STEP-3.md
+    must:
+    - 'Ohio only. Temporary lab: deletion destroys all lab data. No production data.'
+Parameters:
+  LabDataPolicy:
+    Type: String
+    AllowedValues:
+    - DISPOSABLE-LAB-DELETE-DATA
+    Description: 'Required acknowledgement: deleting this stack erases PostgreSQL, MongoDB, Redis, logs and secrets.'
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  PrivateNamespace:
+    Type: String
+    Default: ordermanagement.internal
+    AllowedPattern: '[a-z0-9-]+\.internal'
+    Description: Keep consistent with CONFIG_SERVER_URL and EUREKA_URL.
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Dedicated lab isolation; do not reuse or modify the default VPC.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      CidrBlock: 10.70.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-vpc
+      - Key: LabDataPolicy
+        Value:
+          Ref: LabDataPolicy
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Required for NAT internet egress and future CloudFront VPC origin.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties: {}
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Attach only to the lab VPC.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      InternetGatewayId:
+        Ref: InternetGateway
+  PublicA:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Two AZs for subnet groups; private A hosts demo compute. No automatic public IPs.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.70.0.0/24
+      AvailabilityZone:
+        Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+      MapPublicIpOnLaunch: false
+  PublicB:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Two AZs for subnet groups; private A hosts demo compute. No automatic public IPs.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.70.1.0/24
+      AvailabilityZone:
+        Fn::Select:
+        - 1
+        - Fn::GetAZs: ''
+      MapPublicIpOnLaunch: false
+  PrivateA:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Two AZs for subnet groups; private A hosts demo compute. No automatic public IPs.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.70.10.0/24
+      AvailabilityZone:
+        Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+      MapPublicIpOnLaunch: false
+  PrivateB:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Two AZs for subnet groups; private A hosts demo compute. No automatic public IPs.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.70.11.0/24
+      AvailabilityZone:
+        Fn::Select:
+        - 1
+        - Fn::GetAZs: ''
+      MapPublicIpOnLaunch: false
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit public/private route separation.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+  PublicAAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Bind the intended routing policy.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      SubnetId:
+        Ref: PublicA
+      RouteTableId:
+        Ref: PublicRoutes
+  PublicBAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Bind the intended routing policy.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      SubnetId:
+        Ref: PublicB
+      RouteTableId:
+        Ref: PublicRoutes
+  PrivateRoutes:
+    Type: AWS::EC2::RouteTable
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit public/private route separation.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+  PrivateAAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Bind the intended routing policy.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      SubnetId:
+        Ref: PrivateA
+      RouteTableId:
+        Ref: PrivateRoutes
+  PrivateBAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Bind the intended routing policy.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      SubnetId:
+        Ref: PrivateB
+      RouteTableId:
+        Ref: PrivateRoutes
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: NAT outbound path; this does not open inbound security groups.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      RouteTableId:
+        Ref: PublicRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId:
+        Ref: InternetGateway
+    DependsOn: GatewayAttachment
+  NatIp:
+    Type: AWS::EC2::EIP
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: One billable public IP for outbound NAT.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      Domain: vpc
+    DependsOn: GatewayAttachment
+  Nat:
+    Type: AWS::EC2::NatGateway
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: One NAT for a short lab; no multi-AZ resilience. Delete after testing.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      SubnetId:
+        Ref: PublicA
+      AllocationId:
+        Fn::GetAtt:
+        - NatIp
+        - AllocationId
+      ConnectivityType: public
+    DependsOn: PublicDefaultRoute
+  PrivateDefaultRoute:
+    Type: AWS::EC2::Route
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private tasks need GitHub, Docker Hub and AWS HTTPS APIs.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      RouteTableId:
+        Ref: PrivateRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: Nat
+  TasksSg:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: No public ingress. Private service traffic is allowed with separate SG rules.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: TasksSg isolated lab
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+        Description: HTTPS GitHub Docker Hub and AWS APIs
+  MongoSg:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: No public ingress. Private service traffic is allowed with separate SG rules.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: MongoSg isolated lab
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+        Description: HTTPS GitHub Docker Hub and AWS APIs
+  PostgresSg:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: No public ingress. Private service traffic is allowed with separate SG rules.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: PostgresSg isolated lab
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+        Description: HTTPS GitHub Docker Hub and AWS APIs
+  RedisSg:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: No public ingress. Private service traffic is allowed with separate SG rules.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      VpcId:
+        Ref: Vpc
+      GroupDescription: RedisSg isolated lab
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+        Description: HTTPS GitHub Docker Hub and AWS APIs
+  TasksIngress8888:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Eureka/Config Server/Feign communication only between application tasks.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 8888
+      ToPort: 8888
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksEgress8888:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit private service egress.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 8888
+      ToPort: 8888
+      DestinationSecurityGroupId:
+        Ref: TasksSg
+  TasksIngress8761:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Eureka/Config Server/Feign communication only between application tasks.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 8761
+      ToPort: 8761
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksEgress8761:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit private service egress.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 8761
+      ToPort: 8761
+      DestinationSecurityGroupId:
+        Ref: TasksSg
+  TasksIngress18031:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Eureka/Config Server/Feign communication only between application tasks.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18031
+      ToPort: 18031
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksEgress18031:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit private service egress.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18031
+      ToPort: 18031
+      DestinationSecurityGroupId:
+        Ref: TasksSg
+  TasksIngress18032:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Eureka/Config Server/Feign communication only between application tasks.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18032
+      ToPort: 18032
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksEgress18032:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit private service egress.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18032
+      ToPort: 18032
+      DestinationSecurityGroupId:
+        Ref: TasksSg
+  TasksIngress18033:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Eureka/Config Server/Feign communication only between application tasks.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18033
+      ToPort: 18033
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksEgress18033:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit private service egress.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18033
+      ToPort: 18033
+      DestinationSecurityGroupId:
+        Ref: TasksSg
+  TasksIngress18034:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Eureka/Config Server/Feign communication only between application tasks.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18034
+      ToPort: 18034
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksEgress18034:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Explicit private service egress.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 18034
+      ToPort: 18034
+      DestinationSecurityGroupId:
+        Ref: TasksSg
+  PostgresSgTasksIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Only application tasks may access this data service.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: PostgresSg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksToPostgresSg:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Application data connections.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId:
+        Ref: PostgresSg
+  RedisSgTasksIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Only application tasks may access this data service.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: RedisSg
+      IpProtocol: tcp
+      FromPort: 6379
+      ToPort: 6379
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksToRedisSg:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Application data connections.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 6379
+      ToPort: 6379
+      DestinationSecurityGroupId:
+        Ref: RedisSg
+  MongoSgTasksIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Only application tasks may access this data service.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: MongoSg
+      IpProtocol: tcp
+      FromPort: 27017
+      ToPort: 27017
+      SourceSecurityGroupId:
+        Ref: TasksSg
+  TasksToMongoSg:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Application data connections.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: TasksSg
+      IpProtocol: tcp
+      FromPort: 27017
+      ToPort: 27017
+      DestinationSecurityGroupId:
+        Ref: MongoSg
+  PostgresBootstrapIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private administration node initializes SQL databases over TLS.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: PostgresSg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId:
+        Ref: MongoSg
+  MongoToPostgres:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: SQL bootstrap only. No public database access.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: MongoSg
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId:
+        Ref: PostgresSg
+  RedisBootstrapIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Administration node verifies TLS and AUTH before application startup.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: RedisSg
+      IpProtocol: tcp
+      FromPort: 6379
+      ToPort: 6379
+      SourceSecurityGroupId:
+        Ref: MongoSg
+  MongoToRedis:
+    Type: AWS::EC2::SecurityGroupEgress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private TLS Redis readiness probe.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      GroupId:
+        Ref: MongoSg
+      IpProtocol: tcp
+      FromPort: 6379
+      ToPort: 6379
+      DestinationSecurityGroupId:
+        Ref: RedisSg
+  RdsAdminSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: RdsAdminSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"lab_admin"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  CustomerDbSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: CustomerDbSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"customers_app"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  ProductsDbSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: ProductsDbSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"products_app"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  MongoAdminSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: MongoAdminSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"mongo_admin"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  OrdersMongoSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: OrdersMongoSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"orders_app"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  DetailsMongoSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: DetailsMongoSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"details_app"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  RedisSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: RedisSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{}'
+        GenerateStringKey: auth_token
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  OAuthClientSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: OAuthClientSecret (temporary lab)'
+      GenerateSecretString:
+        SecretStringTemplate: '{}'
+        GenerateStringKey: client_secret
+        PasswordLength: 40
+        ExcludePunctuation: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  SigningPrivateSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: SigningPrivateSecret (temporary lab)'
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  SigningPublicSecret:
+    Type: AWS::SecretsManager::Secret
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Credentials generated by AWS; never stored in source or stack parameters.
+        must:
+        - Destroy only with the disposable lab. Changing a secret alone does not rotate database users.
+    Properties:
+      Description:
+        Fn::Sub: '${AWS::StackName}: SigningPublicSecret (temporary lab)'
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  RdsSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: RDS requires subnets in two AZs even for Single-AZ.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      DBSubnetGroupDescription: Private lab PostgreSQL
+      SubnetIds:
+      - Ref: PrivateA
+      - Ref: PrivateB
+  Postgres:
+    Type: AWS::RDS::DBInstance
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Single-AZ disposable PostgreSQL. App users and databases are created by bootstrap-data.py.
+        must:
+        - No production data. DELETE removes the instance without a final snapshot. Back up explicitly before cleanup
+          if needed.
+    Properties:
+      Engine: postgres
+      EngineVersion: '15.20'
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      PubliclyAccessible: false
+      MultiAZ: false
+      AvailabilityZone:
+        Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+      DBSubnetGroupName:
+        Ref: RdsSubnetGroup
+      VPCSecurityGroups:
+      - Ref: PostgresSg
+      MasterUsername:
+        Fn::Sub: '{{resolve:secretsmanager:${RdsAdminSecret}:SecretString:username}}'
+      MasterUserPassword:
+        Fn::Sub: '{{resolve:secretsmanager:${RdsAdminSecret}:SecretString:password}}'
+      BackupRetentionPeriod: 0
+      DeleteAutomatedBackups: true
+      DeletionProtection: false
+      AutoMinorVersionUpgrade: false
+      CopyTagsToSnapshot: true
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  RedisSubnets:
+    Type: AWS::ElastiCache::SubnetGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private Redis subnet placement.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      Description: Private Redis lab
+      SubnetIds:
+      - Ref: PrivateA
+      - Ref: PrivateB
+  Redis:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Shared cache with TLS and AUTH, no replicas. Applications isolate cache keys by service prefix.
+        must:
+        - Demo only; no HA or retained snapshots. Do not disable TLS to match local Redis.
+    Properties:
+      ReplicationGroupDescription:
+        Fn::Sub: ${AWS::StackName} disposable Redis
+      Engine: redis
+      EngineVersion: '7.1'
+      CacheNodeType: cache.t3.micro
+      NumCacheClusters: 1
+      AutomaticFailoverEnabled: false
+      MultiAZEnabled: false
+      PreferredCacheClusterAZs:
+      - Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+      CacheSubnetGroupName:
+        Ref: RedisSubnets
+      SecurityGroupIds:
+      - Ref: RedisSg
+      AtRestEncryptionEnabled: true
+      TransitEncryptionEnabled: true
+      TransitEncryptionMode: required
+      AuthToken:
+        Fn::Sub: '{{resolve:secretsmanager:${RedisSecret}:SecretString:auth_token}}'
+      Port: 6379
+      SnapshotRetentionLimit: 0
+      AutoMinorVersionUpgrade: false
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  Namespace:
+    Type: AWS::ServiceDiscovery::PrivateDnsNamespace
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Stable bootstrap DNS; Eureka still handles business-service discovery.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      Name:
+        Ref: PrivateNamespace
+      Vpc:
+        Ref: Vpc
+      Description: Private startup discovery for Config Server and Eureka
+  ConfigDiscovery:
+    Type: AWS::ServiceDiscovery::Service
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS will register private task IPs in step 4. No instances registered yet.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      Name: config-server
+      NamespaceId:
+        Ref: Namespace
+      DnsConfig:
+        DnsRecords:
+        - Type: A
+          TTL: 10
+        RoutingPolicy: MULTIVALUE
+      HealthCheckCustomConfig:
+        FailureThreshold: 1
+  EurekaDiscovery:
+    Type: AWS::ServiceDiscovery::Service
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS will register private task IPs in step 4. No instances registered yet.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      Name: eureka-server
+      NamespaceId:
+        Ref: Namespace
+      DnsConfig:
+        DnsRecords:
+        - Type: A
+          TTL: 10
+        RoutingPolicy: MULTIVALUE
+      HealthCheckCustomConfig:
+        FailureThreshold: 1
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Empty cluster now; eight Fargate services are step 4.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      ClusterSettings:
+      - Name: containerInsights
+        Value: disabled
+  AppLogs:
+    Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Short log retention for the lab. AWS-managed encryption at rest.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      LogGroupName:
+        Fn::Sub: /ecs/${AWS::StackName}
+      RetentionInDays: 1
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  InfraExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS agent injects only this service secrets and writes logs. Public Docker Hub does not require ECR
+          permissions.
+        must:
+        - Execution role is not the application task role. Do not grant SecretsManager access to the Java application.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount:
+                Ref: AWS::AccountId
+            ArnLike:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+      - PolicyName: TaskStartup
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ApplicationLogs
+            Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+  CustomerExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS agent injects only this service secrets and writes logs. Public Docker Hub does not require ECR
+          permissions.
+        must:
+        - Execution role is not the application task role. Do not grant SecretsManager access to the Java application.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount:
+                Ref: AWS::AccountId
+            ArnLike:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+      - PolicyName: TaskStartup
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ApplicationLogs
+            Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+          - Sid: InjectOnlyRequiredSecrets
+            Effect: Allow
+            Action:
+            - secretsmanager:GetSecretValue
+            Resource:
+            - Ref: CustomerDbSecret
+            - Ref: RedisSecret
+            - Ref: SigningPublicSecret
+  ProductsExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS agent injects only this service secrets and writes logs. Public Docker Hub does not require ECR
+          permissions.
+        must:
+        - Execution role is not the application task role. Do not grant SecretsManager access to the Java application.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount:
+                Ref: AWS::AccountId
+            ArnLike:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+      - PolicyName: TaskStartup
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ApplicationLogs
+            Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+          - Sid: InjectOnlyRequiredSecrets
+            Effect: Allow
+            Action:
+            - secretsmanager:GetSecretValue
+            Resource:
+            - Ref: ProductsDbSecret
+            - Ref: RedisSecret
+  OrdersExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS agent injects only this service secrets and writes logs. Public Docker Hub does not require ECR
+          permissions.
+        must:
+        - Execution role is not the application task role. Do not grant SecretsManager access to the Java application.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount:
+                Ref: AWS::AccountId
+            ArnLike:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+      - PolicyName: TaskStartup
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ApplicationLogs
+            Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+          - Sid: InjectOnlyRequiredSecrets
+            Effect: Allow
+            Action:
+            - secretsmanager:GetSecretValue
+            Resource:
+            - Ref: OrdersMongoSecret
+            - Ref: RedisSecret
+            - Ref: SigningPublicSecret
+  DetailsExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS agent injects only this service secrets and writes logs. Public Docker Hub does not require ECR
+          permissions.
+        must:
+        - Execution role is not the application task role. Do not grant SecretsManager access to the Java application.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount:
+                Ref: AWS::AccountId
+            ArnLike:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+      - PolicyName: TaskStartup
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ApplicationLogs
+            Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+          - Sid: InjectOnlyRequiredSecrets
+            Effect: Allow
+            Action:
+            - secretsmanager:GetSecretValue
+            Resource:
+            - Ref: DetailsMongoSecret
+            - Ref: RedisSecret
+  OAuthExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS agent injects only this service secrets and writes logs. Public Docker Hub does not require ECR
+          permissions.
+        must:
+        - Execution role is not the application task role. Do not grant SecretsManager access to the Java application.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount:
+                Ref: AWS::AccountId
+            ArnLike:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+      - PolicyName: TaskStartup
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ApplicationLogs
+            Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+          - Sid: InjectOnlyRequiredSecrets
+            Effect: Allow
+            Action:
+            - secretsmanager:GetSecretValue
+            Resource:
+            - Ref: OAuthClientSecret
+            - Ref: RedisSecret
+            - Ref: SigningPrivateSecret
+            - Ref: SigningPublicSecret
+  GatewayExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: ECS agent injects only this service secrets and writes logs. Public Docker Hub does not require ECR
+          permissions.
+        must:
+        - Execution role is not the application task role. Do not grant SecretsManager access to the Java application.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ecs-tasks.amazonaws.com
+          Action: sts:AssumeRole
+          Condition:
+            StringEquals:
+              aws:SourceAccount:
+                Ref: AWS::AccountId
+            ArnLike:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+      - PolicyName: TaskStartup
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ApplicationLogs
+            Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+          - Sid: InjectOnlyRequiredSecrets
+            Effect: Allow
+            Action:
+            - secretsmanager:GetSecretValue
+            Resource:
+            - Ref: OAuthClientSecret
+  MongoRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private MongoDB administration via SSM, no SSH. Bootstrap fetches DB credentials and Redis AUTH for
+          a TLS probe.
+        must:
+        - 'Do not add EC2 trust SourceArn conditions: instance-profile AssumeRole does not provide that context.'
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      ManagedPolicyArns:
+      - Fn::Sub: arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+      - PolicyName: InitializeDatabases
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - secretsmanager:GetSecretValue
+            Resource:
+            - Ref: RdsAdminSecret
+            - Ref: CustomerDbSecret
+            - Ref: ProductsDbSecret
+            - Ref: MongoAdminSecret
+            - Ref: OrdersMongoSecret
+            - Ref: DetailsMongoSecret
+            - Ref: RedisSecret
+  MongoProfile:
+    Type: AWS::IAM::InstanceProfile
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Attach the SSM/database bootstrap role to this EC2 instance only.
+        must:
+        - Keep this resource scoped to the temporary lab.
+    Properties:
+      Roles:
+      - Ref: MongoRole
+  MongoInstance:
+    Type: AWS::EC2::Instance
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: MongoDB native on private EC2 because DocumentDB is excluded from this account Free plan. Initialization
+          is a separate SSM command.
+        must:
+        - No public IPv4 or SSH. MongoDB uses private VPC traffic plus authentication; this lab does not configure
+          MongoDB TLS. Root EBS is deleted with the instance.
+    Properties:
+      ImageId:
+        Ref: LatestAmiId
+      InstanceType: t3.small
+      CreditSpecification:
+        CPUCredits: standard
+      SubnetId:
+        Ref: PrivateA
+      SecurityGroupIds:
+      - Ref: MongoSg
+      IamInstanceProfile:
+        Ref: MongoProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+      - DeviceName: /dev/xvda
+        Ebs:
+          VolumeSize: 20
+          VolumeType: gp3
+          Encrypted: true
+          DeleteOnTermination: true
+      UserData:
+        Fn::Base64: '#!/bin/bash
+
+          set -euo pipefail
+
+          dnf install -y docker postgresql15
+
+          command -v aws >/dev/null || dnf install -y awscli-2
+
+          systemctl enable --now docker
+
+          systemctl enable --now amazon-ssm-agent
+
+          install -d -m 700 /var/lib/ordermanagement-mongo /opt/ordermanagement
+
+          touch /opt/ordermanagement/host-ready
+
+          '
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-mongodb
+    DependsOn: PrivateDefaultRoute
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+Outputs:
+  RdsAdminSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: RdsAdminSecret
+  CustomerDbSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: CustomerDbSecret
+  ProductsDbSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: ProductsDbSecret
+  MongoAdminSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: MongoAdminSecret
+  OrdersMongoSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: OrdersMongoSecret
+  DetailsMongoSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: DetailsMongoSecret
+  RedisSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: RedisSecret
+  OAuthClientSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: OAuthClientSecret
+  SigningPrivateSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: SigningPrivateSecret
+  SigningPublicSecretArn:
+    Description: Secret ARN only; no credential value.
+    Value:
+      Ref: SigningPublicSecret
+  InfraExecutionRoleArn:
+    Description: ECS execution role ARN for step 4.
+    Value:
+      Fn::GetAtt:
+      - InfraExecutionRole
+      - Arn
+  CustomerExecutionRoleArn:
+    Description: ECS execution role ARN for step 4.
+    Value:
+      Fn::GetAtt:
+      - CustomerExecutionRole
+      - Arn
+  ProductsExecutionRoleArn:
+    Description: ECS execution role ARN for step 4.
+    Value:
+      Fn::GetAtt:
+      - ProductsExecutionRole
+      - Arn
+  OrdersExecutionRoleArn:
+    Description: ECS execution role ARN for step 4.
+    Value:
+      Fn::GetAtt:
+      - OrdersExecutionRole
+      - Arn
+  DetailsExecutionRoleArn:
+    Description: ECS execution role ARN for step 4.
+    Value:
+      Fn::GetAtt:
+      - DetailsExecutionRole
+      - Arn
+  OAuthExecutionRoleArn:
+    Description: ECS execution role ARN for step 4.
+    Value:
+      Fn::GetAtt:
+      - OAuthExecutionRole
+      - Arn
+  GatewayExecutionRoleArn:
+    Description: ECS execution role ARN for step 4.
+    Value:
+      Fn::GetAtt:
+      - GatewayExecutionRole
+      - Arn
+  VpcId:
+    Description: Dedicated lab VPC.
+    Value:
+      Ref: Vpc
+  PrivateSubnetA:
+    Description: Compute subnet in AZ A.
+    Value:
+      Ref: PrivateA
+  PrivateSubnetB:
+    Description: Second private subnet for ALB/RDS.
+    Value:
+      Ref: PrivateB
+  TasksSecurityGroupId:
+    Description: Application task security group.
+    Value:
+      Ref: TasksSg
+  NatPublicIp:
+    Description: Outbound IP allowed by the lab CloudFront viewer function.
+    Value:
+      Ref: NatIp
+  PostgresHost:
+    Description: PostgreSQL hostname; use verify-full.
+    Value:
+      Fn::GetAtt:
+      - Postgres
+      - Endpoint.Address
+  RedisHost:
+    Description: Redis TLS primary endpoint port 6379.
+    Value:
+      Fn::GetAtt:
+      - Redis
+      - PrimaryEndPoint.Address
+  MongoInstanceId:
+    Description: Private administration node for SSM.
+    Value:
+      Ref: MongoInstance
+  MongoHost:
+    Description: Private MongoDB host port 27017.
+    Value:
+      Fn::GetAtt:
+      - MongoInstance
+      - PrivateIp
+  ClusterName:
+    Description: Empty ECS cluster.
+    Value:
+      Ref: Cluster
+  LogGroupName:
+    Description: One-day CloudWatch application logs.
+    Value:
+      Ref: AppLogs
+  ConfigDiscoveryArn:
+    Description: Cloud Map registry ARN for config-server.
+    Value:
+      Fn::GetAtt:
+      - ConfigDiscovery
+      - Arn
+  EurekaDiscoveryArn:
+    Description: Cloud Map registry ARN for eureka-server.
+    Value:
+      Fn::GetAtt:
+      - EurekaDiscovery
+      - Arn
+  PrivateNamespace:
+    Description: DNS suffix for CONFIG_SERVER_URL and EUREKA_URL.
+    Value:
+      Ref: PrivateNamespace
+Rules:
+  OhioOnly:
+    Assertions:
+    - Assert:
+        Fn::Equals:
+        - Ref: AWS::Region
+        - us-east-2
+      AssertDescription: Deploy only in Ohio (us-east-2).

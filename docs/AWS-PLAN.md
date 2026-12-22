@@ -21,10 +21,11 @@ Region: Ohio (`us-east-2`). Cuenta seleccionada: terminada en `4466`, plan Free.
   incluye, para conservar el plan Free.
 - Docker Hub publico y las etiquetas SHA existentes; Config Server conserva el
   repositorio Git remoto y Eureka sigue proporcionando discovery.
-- ALB publico y tareas/datos internos. Presupuesto inicial con un NAT Gateway;
-  dominio y certificado HTTPS pendientes de definir. No se ha comprado un dominio.
-- DNS privado propuesto mediante Cloud Map para Config Server y Eureka; se validaran
-  permisos, recursos y coste al preparar la infraestructura del paso 3.
+- Dos nombres HTTPS de CloudFront y un ALB privado, porque el usuario no tiene
+  dominio propio. VPC origin hacia Ohio, cache desactivada y acceso limitado a la
+  IPv4 del usuario y del NAT. Tareas/datos internos y un NAT Gateway para salida.
+- DNS privado mediante Cloud Map para Config Server y Eureka. Plantillas preparadas;
+  aun no se han creado el namespace ni sus registros de tareas.
 - CloudFormation para infraestructura reproducible; secretos externos al repositorio,
   logs en CloudWatch y despliegue manual de GitHub Actions con OIDC en una etapa posterior.
 
@@ -38,8 +39,10 @@ Region: Ohio (`us-east-2`). Cuenta seleccionada: terminada en `4466`, plan Free.
    Maven verify pasa en los ocho proyectos: 208 pruebas. Cambios, variables y limites
    en [AWS-STEP-2.md](AWS-STEP-2.md). Pendiente publicar los cambios de ambos
    repositorios antes de que el Config Server remoto pueda consumirlos.
-3. Pendiente: preparar CloudFormation, roles limitados a su funcion y configuracion
-   de secretos/red/HTTPS. Validar la plantilla y las politicas generadas antes de crear recursos.
+3. **Archivos e instrucciones preparados, sin desplegar:**
+   [AWS-STEP-3.md](AWS-STEP-3.md). Dos plantillas, bootstrap de datos, secretos y
+   claves OAuth. cfn-lint, reglas Guard del laboratorio, validate-template y 16
+   documentos IAM sin hallazgos. El usuario ejecutara los change sets y despliegue.
 4. Pendiente: publicar las imagenes y aprovisionar por dependencias, con comprobaciones
    de salud y un dimensionamiento acotado para la demo.
 5. Pendiente: probar autenticacion, operaciones de negocio, comunicacion, persistencia
@@ -52,12 +55,14 @@ Region: Ohio (`us-east-2`). Cuenta seleccionada: terminada en `4466`, plan Free.
 El objetivo orientativo comunicado es reservar alrededor de USD 5 para una primera
 sesion de 2-4 horas con poco trafico. No es un tope automatico ni una garantia: el
 tiempo incluye configuracion, arranque y resolucion de errores desde que cada
-recurso factura. Compra de dominio y cambios en la entrada HTTPS quedan fuera de
-esa estimacion hasta definirlos.
+recurso factura. La entrada HTTPS del paso 3 evita comprar dominio, pero incluye
+CloudFront, Cloud Map y Secrets Manager; consultar su consumo y los cargos reales.
+La cifra anterior no es una cotizacion cerrada de la nueva entrada HTTPS.
 
 La [comparacion de costes](AWS-COST-COMPARISON.md) conserva escenarios mensuales
 anteriores; no representan la decision de dejar recursos encendidos todo el mes.
 
 Crear recursos, preparar la aplicacion y ejecutar la limpieza son etapas distintas.
-Se completaron la validacion inicial del paso 1 y la adaptacion local del paso 2.
-Las pruebas de conexion a servicios AWS y del flujo completo siguen pendientes.
+Se completaron la validacion inicial del paso 1, la adaptacion local del paso 2 y
+la preparacion del paso 3. El aprovisionamiento, las pruebas de conexion a
+servicios AWS y el flujo completo siguen pendientes.
