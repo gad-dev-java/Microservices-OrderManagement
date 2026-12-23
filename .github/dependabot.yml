@@ -1,7 +1,6 @@
 version: 2
 
 updates:
-  # Dependencias y plugins Maven de los ocho servicios.
   - package-ecosystem: "maven"
     directories:
       - "/config-server"
@@ -16,7 +15,6 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
-    # Las migraciones mayores se coordinan y prueban manualmente.
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -43,7 +41,6 @@ updates:
           - "minor"
           - "patch"
 
-  # Imágenes base utilizadas en los Dockerfile.
   - package-ecosystem: "docker"
     directories:
       - "/config-server"
@@ -58,7 +55,6 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 3
-    # Conserva la generacion Java 21 de las imagenes base.
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -70,7 +66,6 @@ updates:
           - "minor"
           - "patch"
 
-  # Acciones utilizadas en los workflows, incluida Trivy.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

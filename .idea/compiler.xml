@@ -11,12 +11,12 @@
         <module name="config-server" />
         <module name="eureka-server" />
       </profile>
-      <profile name="Annotation profile for msvc-oauth" enabled="true">
+      <profile name="Annotation profile for msvc-products" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <processorPath useClasspath="false">
-          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.36/lombok-1.18.36.jar" />
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.48/lombok-1.18.48.jar" />
         </processorPath>
         <module name="msvc-details-order" />
         <module name="msvc-customer" />
