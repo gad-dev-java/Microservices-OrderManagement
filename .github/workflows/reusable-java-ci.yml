@@ -97,7 +97,7 @@ jobs:
           "-Dsonar.qualitygate.wait=true"
 
   docker:
-    name: Construcción y publicación Docker
+    name: Construcción, seguridad y publicación Docker
     needs: build-and-test
     if: >-
       ${{ inputs.docker-publish && (
@@ -105,9 +105,13 @@ jobs:
         (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')))
       ) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+
     permissions:
       contents: read
+
+    env:
+      LOCAL_IMAGE: local/${{ inputs.service-name }}:ci-${{ github.sha }}
 
     steps:
       - name: Descargar código
@@ -122,7 +126,7 @@ jobs:
       - name: Preparar Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Generar etiquetas de la imagen
+      - name: Generar etiquetas de publicación
         id: meta
         if: ${{ github.event_name == 'push' }}
         uses: docker/metadata-action@v6
@@ -135,6 +139,30 @@ jobs:
             type=sha,format=long
             type=semver,pattern={{version}}
 
+      - name: Construir imagen para analizar
+        uses: docker/build-push-action@v7
+        with:
+          context: ./${{ inputs.service-name }}
+          file: ./${{ inputs.service-name }}/Dockerfile
+          push: false
+          load: true
+          tags: ${{ env.LOCAL_IMAGE }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ inputs.service-name }}
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', inputs.service-name) || '' }}
+
+      - name: Analizar vulnerabilidades con Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          scanners: vuln
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          timeout: '10m'
+
       - name: Iniciar sesión en Docker Hub
         if: ${{ github.event_name == 'push' }}
         uses: docker/login-action@v4
@@ -142,13 +170,19 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Construir imagen (y publicar si no es PR)
-        uses: docker/build-push-action@v7
-        with:
-          context: ./${{ inputs.service-name }}
-          file: ./${{ inputs.service-name }}/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ inputs.service-name }}
-          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', inputs.service-name) || '' }}
+      - name: Publicar imagen analizada
+        if: ${{ github.event_name == 'push' }}
+        shell: bash
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+
+          test -n "$IMAGE_TAGS"
+
+          while IFS= read -r image_tag; do
+            if [[ -n "$image_tag" ]]; then
+              docker tag "$LOCAL_IMAGE" "$image_tag"
+              docker push "$image_tag"
+            fi
+          done <<< "$IMAGE_TAGS"

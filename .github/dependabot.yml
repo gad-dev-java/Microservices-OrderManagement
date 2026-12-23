@@ -1,0 +1,63 @@
+version: 2
+
+updates:
+  # Dependencias y plugins Maven de los ocho servicios.
+  - package-ecosystem: "maven"
+    directories:
+      - "/config-server"
+      - "/eureka-server"
+      - "/msvc-customer"
+      - "/msvc-products"
+      - "/msvc-orders"
+      - "/msvc-details-order"
+      - "/msvc-oauth"
+      - "/msvc-gateway"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Imágenes base utilizadas en los Dockerfile.
+  - package-ecosystem: "docker"
+    directories:
+      - "/config-server"
+      - "/eureka-server"
+      - "/msvc-customer"
+      - "/msvc-products"
+      - "/msvc-orders"
+      - "/msvc-details-order"
+      - "/msvc-oauth"
+      - "/msvc-gateway"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      docker-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Acciones utilizadas en los workflows, incluida Trivy.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
