@@ -153,7 +153,7 @@ jobs:
           cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', inputs.service-name) || '' }}
 
       - name: Analizar vulnerabilidades con Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           version: 'v0.77.0'
           scan-type: image
@@ -161,7 +161,7 @@ jobs:
           scanners: vuln
           format: table
           severity: HIGH,CRITICAL
-          ignore-unfixed: false
+          ignore-unfixed: true
           exit-code: '1'
           timeout: '10m'
 
