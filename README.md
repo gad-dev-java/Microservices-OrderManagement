@@ -94,13 +94,15 @@ no carga automaticamente un archivo `.env` por existir en una carpeta.
 
 ### Valores que deben coincidir
 
-- Las credenciales `CUSTOMER_DB_*` y `PRODUCTS_DB_*` se usan tanto en el microservicio
-  como para inicializar su base de datos en Compose.
-- Customer y products usan PostgreSQL 15 en desarrollo, con bases y usuarios
-  separados: customer publica el puerto `5432` y products el `5433`.
-  Products ya no necesita `PRODUCTS_DB_ROOT_PASSWORD`.
-- `ORDERS_MONGO_*` y `DETAILS_ORDER_MONGO_*` corresponden a los usuarios administradores
-  que inicializa MongoDB. Su base de autenticacion es `admin`.
+- Las credenciales `CUSTOMER_DB_*`, `PRODUCTS_DB_*`, `ORDERS_DB_*` y
+  `DETAILS_ORDER_DB_*` se usan tanto en cada microservicio como para inicializar
+  su base PostgreSQL en Compose.
+- Los cuatro servicios usan PostgreSQL 15, con bases y usuarios separados.
+  Los puertos locales son: customer `5432`, products `5433`, orders `5434`
+  y details-order `5435`. Products ya no necesita `PRODUCTS_DB_ROOT_PASSWORD`.
+- Orders y details-order usan `*_DB_URL`, `*_DB_USERNAME` y `*_DB_PASSWORD`.
+  Las variables anteriores `ORDERS_MONGO_*` y `DETAILS_ORDER_MONGO_*` se sustituyen
+  por estas variables PostgreSQL.
 - `OAUTH_CLIENT_SECRET` debe tener el mismo valor en `oauth.env` y `gateway.env`.
 - `OAUTH_PUBLIC_KEY` debe coincidir en `customer.env`, `orders.env` y `oauth.env`.
   `OAUTH_PRIVATE_KEY` solo se configura en `oauth.env`. El codigo actual espera las
@@ -117,6 +119,8 @@ Los starters y las pruebas estan adaptados a Spring Boot 4 y Testcontainers 2.
 Jackson 3 se utiliza para JSON y cache; JJWT 0.13.0 verifica las firmas de los tokens.
 La cache conserva los tipos de DTO con una lista de tipos permitidos y utiliza el
 prefijo `<servicio>::v2::` para separar los valores del formato anterior sin borrarlos.
+Orders y details-order usan ahora `::v3::` para aislar la cache de sus nuevas bases
+PostgreSQL de los pedidos que estaban en MongoDB, sin vaciar Redis.
 Apache HttpClient 5.6.4/Core 5.4.3 y Guava 33.8.0-jre (Eureka) corrigen
 hallazgos de las dependencias transitivas de la plataforma.
 
@@ -130,9 +134,10 @@ actualizaciones. Las migraciones mayores de Maven y de la imagen Java se revisan
 manualmente. Las actualizaciones mayores de GitHub Actions siguen llegando como
 PR separados. Estos limites no sustituyen la revision de alertas de seguridad.
 
-MongoDB utiliza las propiedades `spring.mongodb.*`. Se mantiene explicitamente
-`spring.mongodb.representation.uuid=java-legacy`, el comportamiento anterior, para
-leer los UUID ya almacenados. Gateway utiliza `spring.cloud.gateway.server.webflux.*`.
+Orders y details-order utilizan Spring Data JPA y Flyway sobre PostgreSQL.
+Los UUID siguen siendo los identificadores publicos; no se crean relaciones JPA
+ni claves foraneas entre bases de distintos microservicios.
+Gateway utiliza `spring.cloud.gateway.server.webflux.*`.
 Los archivos equivalentes del repositorio Git `configs-msvcs` deben publicarse
 junto con esta version para usar el perfil `git`.
 
@@ -149,8 +154,44 @@ Para ejecutar las pruebas necesitas Docker en funcionamiento, sin levantar Redis
 manualmente ni configurar su host o puerto en `application-test.yml`. Desde la
 carpeta del servicio, ejecuta `./mvnw verify` (`./mvnw.cmd verify` en PowerShell).
 El CI ejecuta el mismo comando Maven y ya no declara Redis en `services`.
-Customer y products utilizan PostgreSQL 15; orders y details-order utilizan MongoDB 8.
+Customer, products, orders y details-order utilizan PostgreSQL 15 con Testcontainers.
 Customer ya no usa H2 para sus pruebas de contexto.
+
+### Migracion de Orders y Details Order a PostgreSQL
+
+Ambos servicios crean su esquema mediante `V1` de Flyway y Hibernate lo valida
+con `ddl-auto=validate`. Los importes usan `NUMERIC(19,2)`, los identificadores
+usan `UUID` y los estados se guardan por nombre. `order_date` conserva la cadena
+`yyyy-MM-dd HH:mm:ss` (VARCHAR de 19 caracteres) para mantener el contrato existente.
+Las referencias a customer, order y product siguen siendo UUID de otros servicios;
+las comprobaciones entre servicios se mantienen mediante sus APIs.
+
+Los archivos `runtime/orders.env` y `runtime/details-order.env` necesitan las nuevas
+variables `ORDERS_DB_USERNAME`/`ORDERS_DB_PASSWORD` y
+`DETAILS_ORDER_DB_USERNAME`/`DETAILS_ORDER_DB_PASSWORD`. Las URL por defecto son:
+
+```dotenv
+ORDERS_DB_URL=jdbc:postgresql://localhost:5434/msvc-orders
+DETAILS_ORDER_DB_URL=jdbc:postgresql://localhost:5435/msvc-details-order
+```
+
+Para Azure se puede utilizar un servidor PostgreSQL con bases distintas para cada
+servicio y usuarios con acceso solo a su propia base. Define la URL JDBC de cada
+base con `?sslmode=require`; las plantillas de Container Apps ya utilizan los
+nombres `*_DB_*` y mantienen el secreto `db-password`.
+
+Antes de arrancar con el perfil `git`, publica los cambios de `msvc-orders.yml` y
+`msvc-details-order.yml` de `configs-msvcs` y reinicia Config Server. Con `native`
+se usa la copia incluida en este repositorio. Actualiza tambien las imagenes de los
+dos microservicios antes de desplegar las plantillas: una imagen anterior espera MongoDB.
+
+Esta migracion crea bases PostgreSQL nuevas; no importa pedidos anteriores de MongoDB.
+Los volumenes MongoDB existentes se conservan. Si tienes datos que conservar, detén
+las escrituras, respalda y exporta ambas colecciones e importa los registros
+manteniendo sus UUID, fechas, estados e importes. Los UUID BSON anteriores usaban
+`java-legacy`: utiliza esa representacion al exportarlos, no reinterpretes sus bytes
+como UUID estandar. Compara UUID, conteos e importes antes de cambiar los servicios.
+No ejecutes `docker compose down -v` para hacer esta migracion.
 
 ### Compose manual e imagenes Docker
 

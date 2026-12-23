@@ -1,9 +1,10 @@
 package com.gad.msvc_details_order.model;
 
 import lombok.*;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -13,20 +14,22 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @ToString
-@Document(collection = "order_details")
+@Entity
+@Table(name = "order_details")
 public class OrderDetail {
     @Id
-    @Field("uuid_detail")
+    @Column(name = "uuid_detail", nullable = false)
     private UUID uuidDetail = UUID.randomUUID();
 
-    @Field("uuid_order")
+    @Column(name = "uuid_order", nullable = false)
     private UUID uuidOrder;
 
-    @Field("uuid_product")
+    @Column(name = "uuid_product", nullable = false)
     private UUID uuidProduct;
 
+    @Column(nullable = false)
     private Integer amount;
 
-    @Field("unit_price")
+    @Column(name = "unit_price", nullable = false, precision = 19, scale = 2)
     private BigDecimal unitPrice;
 }

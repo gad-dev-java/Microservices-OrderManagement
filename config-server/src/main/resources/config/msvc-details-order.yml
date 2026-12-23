@@ -1,13 +1,17 @@
 spring:
   cache:
     type: redis
-  mongodb:
-    host: ${DETAILS_ORDER_MONGO_HOST:localhost}
-    port: 27018
-    database: msvc-details-order
-    username: ${DETAILS_ORDER_MONGO_USERNAME}
-    password: ${DETAILS_ORDER_MONGO_PASSWORD}
-    authentication-database: admin
+  datasource:
+    url: ${DETAILS_ORDER_DB_URL:jdbc:postgresql://localhost:5435/msvc-details-order}
+    username: ${DETAILS_ORDER_DB_USERNAME}
+    password: ${DETAILS_ORDER_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
   data:
     redis:
       host: localhost

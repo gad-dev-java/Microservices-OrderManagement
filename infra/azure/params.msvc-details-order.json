@@ -1,0 +1,75 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "subscriptionId": {
+      "value": "26da635b-edaa-447e-a63c-444542093251"
+    },
+    "name": {
+      "value": "msvc-details-order"
+    },
+    "location": {
+      "value": "eastus2"
+    },
+    "environmentName": {
+      "value": "managedEnvironment-rgordermanagement-b791"
+    },
+    "environmentId": {
+      "value": "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791"
+    },
+    "workspaceName": {
+      "value": "workspace-rgordermanageme-b791"
+    },
+    "workspaceLocation": {
+      "value": "eastus2"
+    },
+    "registries": {
+      "value": []
+    },
+    "ingress": {
+      "value": {
+        "external": false,
+        "targetPort": 18034,
+        "transport": "auto"
+      }
+    },
+    "containers": {
+      "value": [
+        {
+          "name": "msvc-details-order",
+          "image": "docker.io/kayron987/msvc-details-order:latest",
+          "resources": {
+            "cpu": 0.5,
+            "memory": "1Gi"
+          },
+          "env": [
+            {
+              "name": "SERVER_PORT",
+              "value": "18034"
+            },
+            {
+              "name": "CONFIG_SERVER_URL",
+              "value": "https://<FQDN_CONFIG_SERVER>"
+            },
+            {
+              "name": "DETAILS_ORDER_DB_URL",
+              "value": "jdbc:postgresql://<POSTGRES_HOST>:5432/msvc-details-order?sslmode=require"
+            },
+            {
+              "name": "DETAILS_ORDER_DB_USERNAME",
+              "value": "<USUARIO_POSTGRES_DETAILS>"
+            },
+            {
+              "name": "DETAILS_ORDER_DB_PASSWORD",
+              "secretRef": "db-password"
+            },
+            {
+              "name": "SPRING_DATA_REDIS_URL",
+              "secretRef": "redis-url"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

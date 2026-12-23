@@ -43,7 +43,7 @@ public class RedisConfig {
                                         GenericJacksonJsonRedisSerializer cacheValueSerializer) {
         RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofMinutes(10))
-                .computePrefixWith(cacheName -> applicationName + "::v2::" + cacheName + "::")
+                .computePrefixWith(cacheName -> applicationName + "::v3::" + cacheName + "::")
                 .serializeValuesWith(RedisSerializationContext.SerializationPair
                         .fromSerializer(cacheValueSerializer));
         return RedisCacheManager.builder(redisConnectionFactory).cacheDefaults(config).build();

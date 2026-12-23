@@ -5,9 +5,12 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -16,20 +19,23 @@ import java.util.UUID;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
-@Document(collection = "orders")
+@Entity
+@Table(name = "orders")
 public class Order {
     @Id
-    @Field("uuid_order")
+    @Column(name = "uuid_order", nullable = false)
     private UUID uuid = UUID.randomUUID();
 
-    @Field("uuid_customer")
+    @Column(name = "uuid_customer", nullable = false)
     private UUID uuidCustomer;
 
-    @Field("order_date")
+    @Column(name = "order_date", nullable = false, length = 19)
     private String orderDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     private OrderStatusEnum status;
 
-    @Field("total_price")
+    @Column(name = "total_price", nullable = false, precision = 19, scale = 2)
     private BigDecimal totalPrice;
 }

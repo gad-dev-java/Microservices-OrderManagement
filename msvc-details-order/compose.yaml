@@ -1,16 +1,16 @@
 services:
-  mongodb-msvc-details-order:
-    image: mongo:8.0
-    container_name: mongodb-msvc-details-order
+  postgres-msvc-details-order:
+    image: postgres:15
+    container_name: postgres-msvc-details-order
     restart: always
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${DETAILS_ORDER_MONGO_USERNAME:?Define DETAILS_ORDER_MONGO_USERNAME en el archivo .env}
-      MONGO_INITDB_ROOT_PASSWORD: ${DETAILS_ORDER_MONGO_PASSWORD:?Define DETAILS_ORDER_MONGO_PASSWORD en el archivo .env}
-      MONGO_INITDB_DATABASE: msvc-details-order
+      POSTGRES_DB: msvc-details-order
+      POSTGRES_USER: ${DETAILS_ORDER_DB_USERNAME:?Define DETAILS_ORDER_DB_USERNAME en el archivo .env}
+      POSTGRES_PASSWORD: ${DETAILS_ORDER_DB_PASSWORD:?Define DETAILS_ORDER_DB_PASSWORD en el archivo .env}
     ports:
-      - "27018:27017"
+      - "5435:5432"
     volumes:
-      - mongodb_data_details:/data/db
+      - postgres_data_msvc-details-order:/var/lib/postgresql/data
 
   redis-msvc-details-order:
     image: redis:7.0-alpine
@@ -21,9 +21,8 @@ services:
     volumes:
       - redis_data_msvc-details-order:/data
     depends_on:
-      - mongodb-msvc-details-order
+      - postgres-msvc-details-order
 
 volumes:
-  mongodb_data_details:
-    driver: local
+  postgres_data_msvc-details-order:
   redis_data_msvc-details-order:

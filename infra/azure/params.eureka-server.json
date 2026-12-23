@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "subscriptionId": { "value": "26da635b-edaa-447e-a63c-444542093251" },
+    "name": { "value": "eureka-server" },
+    "location": { "value": "eastus2" },
+    "environmentName": { "value": "managedEnvironment-rgordermanagement-b791" },
+    "environmentId": { "value": "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791" },
+    "workspaceName": { "value": "workspace-rgordermanageme-b791" },
+    "workspaceLocation": { "value": "eastus2" },
+    "registries": { "value": [] },
+    "ingress": {
+      "value": {
+        "external": false,
+        "targetPort": 8761,
+        "transport": "auto"
+      }
+    },
+    "containers": {
+      "value": [
+        {
+          "name": "eureka-server",
+          "image": "docker.io/kayron987/eureka-server:latest",
+          "resources": {
+            "cpu": 0.5,
+            "memory": "1Gi"
+          },
+          "env": [
+            { "name": "SERVER_PORT", "value": "8761" },
+            { "name": "CONFIG_SERVER_URL", "value": "https://<FQDN_CONFIG_SERVER>" }
+          ]
+        }
+      ]
+    }
+  }
+}
