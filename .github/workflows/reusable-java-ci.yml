@@ -17,7 +17,7 @@ on:
         required: false
         default: ''
       docker-publish:
-        description: 'Publicar la imagen en Docker hub'
+        description: 'Validar el Dockerfile en PR y publicar la imagen en Docker Hub (master y tags v*)'
         type: boolean
         required: false
         default: false
@@ -33,6 +33,7 @@ permissions:
 
 jobs:
   build-and-test:
+    name: Pruebas y calidad
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -70,6 +71,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Guardar JAR para el job de Docker
+        if: ${{ inputs.docker-publish }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: jar-${{ inputs.service-name }}
+          path: ${{ inputs.service-name }}/target/*.jar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
       - name: Analizar con SonarQube Cloud
         if: ${{ inputs.sonar-project-key != '' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
         env:
@@ -85,13 +96,35 @@ jobs:
           "-Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml"
           "-Dsonar.qualitygate.wait=true"
 
+  docker:
+    name: Construcción y publicación Docker
+    needs: build-and-test
+    if: >-
+      ${{ inputs.docker-publish && (
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')))
+      ) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      - name: Descargar JAR
+        uses: actions/download-artifact@v7
+        with:
+          name: jar-${{ inputs.service-name }}
+          path: ./${{ inputs.service-name }}/target
+
       - name: Preparar Docker Buildx
-        if: ${{ inputs.docker-publish && github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
         uses: docker/setup-buildx-action@v4
 
       - name: Generar etiquetas de la imagen
         id: meta
-        if: ${{ inputs.docker-publish && github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
+        if: ${{ github.event_name == 'push' }}
         uses: docker/metadata-action@v6
         with:
           images: ${{ vars.DOCKERHUB_USERNAME }}/${{ inputs.service-name }}
@@ -103,20 +136,19 @@ jobs:
             type=semver,pattern={{version}}
 
       - name: Iniciar sesión en Docker Hub
-        if: ${{ inputs.docker-publish && github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
+        if: ${{ github.event_name == 'push' }}
         uses: docker/login-action@v4
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Construir y publicar imagen
-        if: ${{ inputs.docker-publish && github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
+      - name: Construir imagen (y publicar si no es PR)
         uses: docker/build-push-action@v7
         with:
           context: ./${{ inputs.service-name }}
           file: ./${{ inputs.service-name }}/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ inputs.service-name }}
-          cache-to: type=gha,mode=max,scope=${{ inputs.service-name }}
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', inputs.service-name) || '' }}
