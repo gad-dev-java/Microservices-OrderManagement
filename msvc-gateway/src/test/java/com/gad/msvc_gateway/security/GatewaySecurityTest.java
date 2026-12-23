@@ -22,13 +22,13 @@ import static org.mockito.Mockito.mock;
         "management.endpoint.health.probes.enabled=true", "management.endpoints.web.exposure.include=health",
         "management.endpoint.health.show-details=never"})
 @AutoConfigureWebTestClient
-@Import(AwsGatewaySecurityTest.OAuthTestConfiguration.class)
-class AwsGatewaySecurityTest {
+@Import(GatewaySecurityTest.OAuthTestConfiguration.class)
+class GatewaySecurityTest {
     @Autowired
     private WebTestClient web;
 
     @Test
-    void loadBalancerCanReadLivenessWithoutAuthentication() {
+    void livenessIsAvailableWithoutAuthentication() {
         web.get().uri("/actuator/health/liveness").exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.status").isEqualTo("UP");
     }

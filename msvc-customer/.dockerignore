@@ -1,6 +1,4 @@
 **
 !Dockerfile
-!certs/
-!certs/us-east-2-bundle.pem
 !target/
 !target/*.jar

@@ -96,9 +96,9 @@ no carga automaticamente un archivo `.env` por existir en una carpeta.
 
 - Las credenciales `CUSTOMER_DB_*` y `PRODUCTS_DB_*` se usan tanto en el microservicio
   como para inicializar su base de datos en Compose.
-- Customer y products usan PostgreSQL 15 en desarrollo: customer publica el puerto
-  `5432` y products el `5433`. En Azure compartiran un servidor con bases y usuarios
-  separados. Products ya no necesita `PRODUCTS_DB_ROOT_PASSWORD`.
+- Customer y products usan PostgreSQL 15 en desarrollo, con bases y usuarios
+  separados: customer publica el puerto `5432` y products el `5433`.
+  Products ya no necesita `PRODUCTS_DB_ROOT_PASSWORD`.
 - `ORDERS_MONGO_*` y `DETAILS_ORDER_MONGO_*` corresponden a los usuarios administradores
   que inicializa MongoDB. Su base de autenticacion es `admin`.
 - `OAUTH_CLIENT_SECRET` debe tener el mismo valor en `oauth.env` y `gateway.env`.
@@ -115,9 +115,6 @@ en la base de datos; no es necesario borrar sus datos.
 Products usa PostgreSQL con Flyway habilitado tanto en ejecucion como en sus pruebas
 de integracion. Su esquema utiliza `BIGINT` con identidad y UUID nativo. Las pruebas
 usan PostgreSQL 15 con Testcontainers y validan el esquema real, sin H2.
-
-La propuesta de despliegue en Azure, con PostgreSQL compartido y Redis administrado,
-esta en [docs/AZURE-PLAN.md](docs/AZURE-PLAN.md).
 
 La migracion de motor inicia una base PostgreSQL nueva y aplica `V1` y `V2` (20
 productos de ejemplo). No convierte automaticamente datos de una base MySQL previa.

@@ -29,9 +29,4 @@ replay_pid*
 .env.*
 !.env.example
 /runtime/*.env
-/runtime/aws/*.env
-/runtime/aws/.tools/
-/runtime/aws/.bin/
-/runtime/aws/lab-outputs.json
-/runtime/aws/validation/
 
