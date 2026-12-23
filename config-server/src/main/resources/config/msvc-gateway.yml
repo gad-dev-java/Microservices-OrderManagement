@@ -21,59 +21,61 @@ spring:
             issuer-uri: http://localhost:9100
   cloud:
     gateway:
-      routes:
-        - id: msvc-products
-          uri: lb://msvc-products
-          predicates:
-            - Path=/api/v1/products/**
-            - Method=GET
-          filters:
-            - name: CircuitBreaker
-              args:
-                name: ProductCircuitBreaker
-                fallbackUri: forward:/api/v1/fallback/products
-        - id: msvc-customers
-          uri: lb://msvc-customer
-          predicates:
-            - Path=/api/v1/customers/**
-            - Method=GET,POST,PUT
-          filters:
-            - name: CircuitBreaker
-              args:
-                name: CustomerCircuitBreaker
-                fallbackUri: forward:/api/v1/fallback/customers
-                statusCodes: 500
-        - id: msvc-oauth
-          uri: lb://msvc-oauth
-          predicates:
-            - Path=/api/v1/oauth/**
-            - Method=GET,POST
-          filters:
-            - RemoveRequestHeader=Cookie
-            - name: CircuitBreaker
-              args:
-                name: OauthCircuitBreaker
-                fallbackUri: forward:/api/v1/fallback/oauth
-        - id: msvc-orders
-          uri: lb://msvc-orders
-          predicates:
-            - Path=/api/v1/orders/**
-            - Method=GET,POST,PUT,DELETE
-          filters:
-            - name: CircuitBreaker
-              args:
-                name: OrderCircuitBreaker
-                fallbackUri: forward:/api/v1/fallback/orders
-        - id: msvc-details-order
-          uri: lb://msvc-details-order
-          predicates:
-            - Path=/api/v1/order-details/**
-            - Method=GET,POST
-          filters:
-            - name: CircuitBreaker
-              args:
-                name: OrderDetailsCircuitBreaker
-                fallbackUri: forward:/api/v1/fallback/order-details
+      server:
+        webflux:
+          routes:
+            - id: msvc-products
+              uri: lb://msvc-products
+              predicates:
+                - Path=/api/v1/products/**
+                - Method=GET
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: ProductCircuitBreaker
+                    fallbackUri: forward:/api/v1/fallback/products
+            - id: msvc-customers
+              uri: lb://msvc-customer
+              predicates:
+                - Path=/api/v1/customers/**
+                - Method=GET,POST,PUT
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: CustomerCircuitBreaker
+                    fallbackUri: forward:/api/v1/fallback/customers
+                    statusCodes: 500
+            - id: msvc-oauth
+              uri: lb://msvc-oauth
+              predicates:
+                - Path=/api/v1/oauth/**
+                - Method=GET,POST
+              filters:
+                - RemoveRequestHeader=Cookie
+                - name: CircuitBreaker
+                  args:
+                    name: OauthCircuitBreaker
+                    fallbackUri: forward:/api/v1/fallback/oauth
+            - id: msvc-orders
+              uri: lb://msvc-orders
+              predicates:
+                - Path=/api/v1/orders/**
+                - Method=GET,POST,PUT,DELETE
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: OrderCircuitBreaker
+                    fallbackUri: forward:/api/v1/fallback/orders
+            - id: msvc-details-order
+              uri: lb://msvc-details-order
+              predicates:
+                - Path=/api/v1/order-details/**
+                - Method=GET,POST
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: OrderDetailsCircuitBreaker
+                    fallbackUri: forward:/api/v1/fallback/order-details
 
 resilience4j:
   circuitbreaker:

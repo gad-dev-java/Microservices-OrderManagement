@@ -1,19 +1,19 @@
 spring:
   cache:
     type: redis
+  mongodb:
+    host: ${ORDERS_MONGO_HOST:localhost}
+    port: 27017
+    database: msvc-orders
+    username: ${ORDERS_MONGO_USERNAME}
+    password: ${ORDERS_MONGO_PASSWORD}
+    authentication-database: admin
   data:
     redis:
       host: localhost
       port: 6381
       connect-timeout: 2000
       client-type: jedis
-    mongodb:
-      host: ${ORDERS_MONGO_HOST:localhost}
-      port: 27017
-      database: msvc-orders
-      username: ${ORDERS_MONGO_USERNAME}
-      password: ${ORDERS_MONGO_PASSWORD}
-      authentication-database: admin
   docker:
     compose:
       file: ./msvc-orders/compose.yaml

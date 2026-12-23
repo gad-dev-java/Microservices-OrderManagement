@@ -110,6 +110,32 @@ Cambiar una contrasena en el `.env` no cambia automaticamente la de una base de 
 que ya tiene un volumen inicializado. En ese caso actualiza tambien la credencial
 en la base de datos; no es necesario borrar sus datos.
 
+### Plataforma y actualizaciones de seguridad
+
+Los ocho servicios usan Java 21, Spring Boot 4.0.11 y Spring Cloud 2025.1.6.
+Los starters y las pruebas estan adaptados a Spring Boot 4 y Testcontainers 2.
+Jackson 3 se utiliza para JSON y cache; JJWT 0.13.0 verifica las firmas de los tokens.
+La cache conserva los tipos de DTO con una lista de tipos permitidos y utiliza el
+prefijo `<servicio>::v2::` para separar los valores del formato anterior sin borrarlos.
+Apache HttpClient 5.6.4/Core 5.4.3 y Guava 33.8.0-jre (Eureka) corrigen
+hallazgos de las dependencias transitivas de la plataforma.
+
+Las imagenes usan Temurin Java 21 sobre Alpine y actualizan sus paquetes con
+`apk upgrade --no-cache`. El CI analiza la imagen antes de publicarla con Trivy
+0.77.0 y bloquea hallazgos HIGH/CRITICAL, incluidos los que no tienen correccion.
+El resultado depende de la base de vulnerabilidades vigente en cada ejecucion.
+
+Dependabot mantiene las ramas Boot 4.0.x, Cloud 2025.1.x y JJWT 0.13.x y agrupa sus
+actualizaciones. Las migraciones mayores de Maven y de la imagen Java se revisan
+manualmente. Las actualizaciones mayores de GitHub Actions siguen llegando como
+PR separados. Estos limites no sustituyen la revision de alertas de seguridad.
+
+MongoDB utiliza las propiedades `spring.mongodb.*`. Se mantiene explicitamente
+`spring.mongodb.representation.uuid=java-legacy`, el comportamiento anterior, para
+leer los UUID ya almacenados. Gateway utiliza `spring.cloud.gateway.server.webflux.*`.
+Los archivos equivalentes del repositorio Git `configs-msvcs` deben publicarse
+junto con esta version para usar el perfil `git`.
+
 ### Pruebas con Testcontainers
 
 Las pruebas de contexto de customer, products, orders, details-order y oauth
@@ -123,7 +149,8 @@ Para ejecutar las pruebas necesitas Docker en funcionamiento, sin levantar Redis
 manualmente ni configurar su host o puerto en `application-test.yml`. Desde la
 carpeta del servicio, ejecuta `./mvnw verify` (`./mvnw.cmd verify` en PowerShell).
 El CI ejecuta el mismo comando Maven y ya no declara Redis en `services`.
-PostgreSQL y MongoDB mantienen sus contenedores de prueba existentes.
+Customer y products utilizan PostgreSQL 15; orders y details-order utilizan MongoDB 8.
+Customer ya no usa H2 para sus pruebas de contexto.
 
 ### Compose manual e imagenes Docker
 

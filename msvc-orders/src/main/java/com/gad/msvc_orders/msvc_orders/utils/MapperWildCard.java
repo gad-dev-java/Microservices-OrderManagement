@@ -1,6 +1,6 @@
 package com.gad.msvc_orders.msvc_orders.utils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.gad.msvc_orders.msvc_orders.dto.DataResponse;
 
 public class MapperWildCard {

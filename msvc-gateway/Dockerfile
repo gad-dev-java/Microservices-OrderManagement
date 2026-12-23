@@ -1,4 +1,6 @@
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-alpine
+
+RUN apk upgrade --no-cache
 
 WORKDIR /app
 

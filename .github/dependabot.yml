@@ -16,7 +16,26 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
+    # Las migraciones mayores se coordinan y prueban manualmente.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springframework.boot:spring-boot-starter-parent"
+        versions: ["[4.1,)"]
+      - dependency-name: "org.springframework.cloud:spring-cloud-dependencies"
+        versions: ["[2025.2,)"]
+      # En una API 0.x, un cambio minor tambien puede requerir migracion.
+      - dependency-name: "io.jsonwebtoken:*"
+        versions: ["[0.14,)"]
     groups:
+      spring-platform:
+        patterns:
+          - "org.springframework.boot:*"
+          - "org.springframework.cloud:*"
+        update-types: ["minor", "patch"]
+      jjwt:
+        patterns: ["io.jsonwebtoken:*"]
+        update-types: ["minor", "patch"]
       maven-minor-patch:
         patterns:
           - "*"
@@ -39,6 +58,10 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 3
+    # Conserva la generacion Java 21 de las imagenes base.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-minor-patch:
         patterns:

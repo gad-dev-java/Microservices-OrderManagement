@@ -1,10 +1,10 @@
 package com.gad.msvc_gateway.exception;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.gad.msvc_gateway.dto.ErrorResponse;
-import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
+import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.NonNull;
@@ -21,8 +21,7 @@ public class GlobalErrorHandler implements ErrorWebExceptionHandler {
     private final ObjectMapper objectMapper;
 
     public GlobalErrorHandler() {
-        this.objectMapper = new ObjectMapper()
-                .registerModule(new JavaTimeModule());
+        this.objectMapper = JsonMapper.builder().findAndAddModules().build();
     }
 
     @Override
@@ -46,7 +45,7 @@ public class GlobalErrorHandler implements ErrorWebExceptionHandler {
             exchange.getResponse().getHeaders().setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
 
             return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(bytes)));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Mono.error(e);
         }
     }

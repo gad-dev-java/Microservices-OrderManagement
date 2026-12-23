@@ -1,6 +1,9 @@
 spring:
   application:
     name: msvc-orders
+  mongodb:
+    representation:
+      uuid: java-legacy
   data:
     redis:
       client-type: jedis

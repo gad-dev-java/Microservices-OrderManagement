@@ -1,6 +1,6 @@
 package com.gad.msvc_oauth.utils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.gad.msvc_oauth.dto.DataResponse;
 import com.gad.msvc_oauth.model.Customer;
 import lombok.extern.slf4j.Slf4j;

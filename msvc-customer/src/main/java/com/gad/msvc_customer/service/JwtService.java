@@ -25,11 +25,11 @@ public class JwtService {
 
         try {
             PublicKey publicKey = loadPublicKey();
-            Claims claims = Jwts.parserBuilder()
-                    .setSigningKey(publicKey)
+            Claims claims = Jwts.parser()
+                    .verifyWith(publicKey)
                     .build()
-                    .parseClaimsJws(tokenClean)
-                    .getBody();
+                    .parseSignedClaims(tokenClean)
+                    .getPayload();
 
             String uuidString = claims.get("uuid_customer", String.class);
             return UUID.fromString(uuidString);
