@@ -9,7 +9,6 @@ custom:
 server:
   hostname: 127.0.0.1
 spring:
-  data:
-    redis:
-      host: localhost
-      port: 6382
+  docker:
+    compose:
+      enabled: false

@@ -10,7 +10,7 @@ public class OrderMapper {
     public static OrderDTO toDTO(Order order) {
         return  new OrderDTO(order.getUuid().toString(),
                 order.getUuidCustomer().toString(),
-                UtilsMethods.dateTimeNowFormatted(),
+                order.getOrderDate(),
                 order.getStatus().name(),
                 order.getTotalPrice());
     }

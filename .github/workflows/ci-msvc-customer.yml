@@ -3,6 +3,8 @@ name: CI - msvc-customer
 on:
   push:
     branches: [master]
+    tags:
+      - 'v*.*.*'
     paths:
       - 'msvc-customer/**'
       - '.github/workflows/ci-msvc-customer.yml'
@@ -23,7 +25,6 @@ jobs:
     uses: ./.github/workflows/reusable-java-ci.yml
     with:
       service-name: 'msvc-customer'
-      redis-enabled: true
       sonar-project-key: 'msvc-customer-key'
       docker-publish: true
     secrets:

@@ -1,8 +1,4 @@
 spring:
-  data:
-    redis:
-      host: localhost
-      port: 6382
   cloud:
     config:
       enabled: false

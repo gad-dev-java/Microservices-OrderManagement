@@ -110,6 +110,21 @@ Cambiar una contrasena en el `.env` no cambia automaticamente la de una base de 
 que ya tiene un volumen inicializado. En ese caso actualiza tambien la credencial
 en la base de datos; no es necesario borrar sus datos.
 
+### Pruebas con Testcontainers
+
+Las pruebas de contexto de customer, products, orders, details-order y oauth
+levantan Redis con Testcontainers. Cada servicio importa su
+`RedisTestConfiguration`, que declara el contenedor como bean de prueba y usa
+`@ServiceConnection(name = "redis")` para configurar la conexion con un puerto
+dinamico. Spring administra su inicio y parada junto con el contexto de pruebas.
+Cada servicio comprueba una escritura y lectura reales mediante su `CacheManager`.
+
+Para ejecutar las pruebas necesitas Docker en funcionamiento, sin levantar Redis
+manualmente ni configurar su host o puerto en `application-test.yml`. Desde la
+carpeta del servicio, ejecuta `./mvnw verify` (`./mvnw.cmd verify` en PowerShell).
+El CI ejecuta el mismo comando Maven y ya no declara Redis en `services`.
+PostgreSQL y MongoDB mantienen sus contenedores de prueba existentes.
+
 ### Compose manual e imagenes Docker
 
 Products usa PostgreSQL con Flyway habilitado tanto en ejecucion como en sus pruebas

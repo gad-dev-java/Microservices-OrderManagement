@@ -3,6 +3,8 @@ name: CI - msvc-gateway
 on:
   push:
     branches: [master]
+    tags:
+      - 'v*.*.*'
     paths:
       - 'msvc-gateway/**'
       - '.github/workflows/ci-msvc-gateway.yml'
@@ -23,7 +25,6 @@ jobs:
     uses: ./.github/workflows/reusable-java-ci.yml
     with:
       service-name: 'msvc-gateway'
-      redis-enabled: false
       sonar-project-key: 'msvc-gateway-key'
       docker-publish: true
     secrets:

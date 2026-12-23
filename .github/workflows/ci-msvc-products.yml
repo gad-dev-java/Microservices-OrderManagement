@@ -3,6 +3,8 @@ name: CI - msvc-products
 on:
   push:
     branches: [master]
+    tags:
+      - 'v*.*.*'
     paths:
       - 'msvc-products/**'
       - '.github/workflows/ci-msvc-products.yml'
@@ -23,7 +25,6 @@ jobs:
     uses: ./.github/workflows/reusable-java-ci.yml
     with:
       service-name: 'msvc-products'
-      redis-enabled: true
       sonar-project-key: 'msvc-products-key'
       docker-publish: true
     secrets:

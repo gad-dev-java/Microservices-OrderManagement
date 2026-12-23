@@ -3,6 +3,8 @@ name: CI - msvc-details-order
 on:
   push:
     branches: [master]
+    tags:
+      - 'v*.*.*'
     paths:
       - 'msvc-details-order/**'
       - '.github/workflows/ci-msvc-details-order.yml'
@@ -23,7 +25,6 @@ jobs:
     uses: ./.github/workflows/reusable-java-ci.yml
     with:
       service-name: 'msvc-details-order'
-      redis-enabled: true
       sonar-project-key: 'msvc-details-order-key'
       docker-publish: true
     secrets:

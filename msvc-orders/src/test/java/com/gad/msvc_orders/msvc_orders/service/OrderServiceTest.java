@@ -7,7 +7,6 @@ import com.gad.msvc_orders.msvc_orders.model.Order;
 import com.gad.msvc_orders.msvc_orders.model.OrderDetail;
 import com.gad.msvc_orders.msvc_orders.repository.OrderRepository;
 import com.gad.msvc_orders.msvc_orders.service.feign.OrderDetailServiceFeign;
-import com.gad.msvc_orders.msvc_orders.utils.UtilsMethods;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,7 +44,7 @@ class OrderServiceTest {
     void setUp() {
         order = new Order();
         order.setUuid(UUID.randomUUID());
-        order.setOrderDate(UtilsMethods.dateTimeNowFormatted());
+        order.setOrderDate("2026-01-15 10:30:00");
         order.setStatus(OrderStatusEnum.PENDING);
         order.setUuidCustomer(UUID.randomUUID());
         order.setTotalPrice(BigDecimal.valueOf(200));
