@@ -3,3 +3,11 @@ spring:
     name: msvc-gateway
   config:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+resilience4j:
+  timelimiter:
+    configs:
+      default:
+        # Allow the initial discovery/connection/cache work more than the library's 1s default.
+        timeout-duration: ${GATEWAY_REQUEST_TIMEOUT:5s}
+        cancel-running-future: true

@@ -22,7 +22,20 @@ server:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    prefer-ip-address: false
+    non-secure-port: ${EUREKA_PORT:${server.port}}
+    non-secure-port-enabled: ${EUREKA_NON_SECURE_PORT_ENABLED:true}
+    secure-port: ${EUREKA_SECURE_PORT:443}
+    secure-port-enabled: ${EUREKA_SECURE_PORT_ENABLED:false}
+    home-page-url: ${EUREKA_HOME_PAGE_URL:http://localhost:${server.port}/}
+    status-page-url: ${EUREKA_STATUS_PAGE_URL:http://localhost:${server.port}/actuator/info}
+    health-check-url: ${EUREKA_HEALTH_CHECK_URL:http://localhost:${server.port}/actuator/health}
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
 
 custom:
   path: /api/v1

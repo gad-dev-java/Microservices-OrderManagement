@@ -17,6 +17,16 @@
     "containers": {
       "type": "array"
     },
+    "minReplicas": {
+      "type": "int",
+      "defaultValue": 0,
+      "minValue": 0
+    },
+    "maxReplicas": {
+      "type": "int",
+      "defaultValue": 1,
+      "minValue": 1
+    },
     "secrets": {
       "type": "secureObject",
       "defaultValue": {
@@ -32,6 +42,13 @@
     "environmentName": {
       "type": "string"
     },
+    "createEnvironment": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Create or manage the shared environment. Keep false when deploying apps into the existing environment."
+      }
+    },
     "workspaceName": {
       "type": "string"
     },
@@ -41,7 +58,7 @@
   },
   "resources": [
     {
-      "apiVersion": "2026-03-02-preview",
+      "apiVersion": "2026-07-01",
       "name": "[parameters('name')]",
       "type": "Microsoft.App/containerapps",
       "kind": "containerapps",
@@ -60,23 +77,22 @@
         "template": {
           "containers": "[parameters('containers')]",
           "scale": {
-            "minReplicas": 0
+            "minReplicas": "[parameters('minReplicas')]",
+            "maxReplicas": "[parameters('maxReplicas')]"
           }
         },
         "workloadProfileName": "Consumption"
       }
     },
     {
-      "apiVersion": "2026-03-02-preview",
+      "apiVersion": "2026-07-01",
       "name": "[parameters('environmentName')]",
       "type": "Microsoft.App/managedEnvironments",
+      "condition": "[parameters('createEnvironment')]",
       "location": "[parameters('location')]",
       "dependsOn": [],
       "properties": {
-        "appLogsConfiguration": {
-          "destination": "azure-monitor",
-          "logAnalyticsConfiguration": null
-        },
+        "environmentMode": "WorkloadProfiles",
         "workloadProfiles": [
           {
             "name": "Consumption",
@@ -85,5 +101,15 @@
         ]
       }
     }
-  ]
+  ],
+  "outputs": {
+    "applicationUrl": {
+      "type": "string",
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerapps', parameters('name')), '2026-07-01').configuration.ingress.fqdn)]"
+    },
+    "environmentId": {
+      "type": "string",
+      "value": "[parameters('environmentId')]"
+    }
+  }
 }

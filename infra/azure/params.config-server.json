@@ -2,14 +2,39 @@
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
   "contentVersion": "1.0.0.0",
   "parameters": {
-    "subscriptionId": { "value": "26da635b-edaa-447e-a63c-444542093251" },
-    "name": { "value": "config-server" },
-    "location": { "value": "eastus2" },
-    "environmentName": { "value": "managedEnvironment-rgordermanagement-b791" },
-    "environmentId": { "value": "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791" },
-    "workspaceName": { "value": "workspace-rgordermanageme-b791" },
-    "workspaceLocation": { "value": "eastus2" },
-    "registries": { "value": [] },
+    "subscriptionId": {
+      "value": "26da635b-edaa-447e-a63c-444542093251"
+    },
+    "name": {
+      "value": "config-server"
+    },
+    "location": {
+      "value": "canadacentral"
+    },
+    "minReplicas": {
+      "value": 1
+    },
+    "maxReplicas": {
+      "value": 1
+    },
+    "environmentName": {
+      "value": "managedEnvironment-rgordermanagement-b791"
+    },
+    "createEnvironment": {
+      "value": true
+    },
+    "environmentId": {
+      "value": "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791"
+    },
+    "workspaceName": {
+      "value": "workspace-rgordermanageme-b791"
+    },
+    "workspaceLocation": {
+      "value": "canadacentral"
+    },
+    "registries": {
+      "value": []
+    },
     "ingress": {
       "value": {
         "external": false,
@@ -27,10 +52,22 @@
             "memory": "1Gi"
           },
           "env": [
-            { "name": "SERVER_PORT", "value": "8888" },
-            { "name": "SPRING_PROFILES_ACTIVE", "value": "git" },
-            { "name": "CONFIG_GIT_URI", "value": "https://github.com/gad-dev-java/configs-msvcs" },
-            { "name": "CONFIG_GIT_LABEL", "value": "master" }
+            {
+              "name": "SERVER_PORT",
+              "value": "8888"
+            },
+            {
+              "name": "SPRING_PROFILES_ACTIVE",
+              "value": "git"
+            },
+            {
+              "name": "CONFIG_GIT_URI",
+              "value": "https://github.com/gad-dev-java/configs-msvcs"
+            },
+            {
+              "name": "CONFIG_GIT_LABEL",
+              "value": "master"
+            }
           ]
         }
       ]
