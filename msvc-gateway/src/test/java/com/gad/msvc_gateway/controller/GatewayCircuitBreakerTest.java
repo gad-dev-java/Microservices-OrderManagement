@@ -10,6 +10,9 @@ import org.springframework.cloud.circuitbreaker.resilience4j.ReactiveResilience4
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.cloud.loadbalancer.support.LoadBalancerClientFactory;
+import org.springframework.cloud.loadbalancer.core.CachingServiceInstanceListSupplier;
+import org.springframework.cloud.loadbalancer.core.DelegatingServiceInstanceListSupplier;
+import org.springframework.cloud.loadbalancer.core.ServiceInstanceListSupplier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -42,6 +45,16 @@ class GatewayCircuitBreakerTest {
     void initializesServiceContextsBeforeTheFirstBusinessRequest() {
         assertThat(loadBalancerClients.getContextNames()).contains(
                 "msvc-products", "msvc-customer", "msvc-orders", "msvc-details-order", "msvc-oauth");
+    }
+
+    @Test
+    void doesNotWrapEurekaDiscoveryInAnotherInstanceCache() {
+        var supplier = loadBalancerClients.getInstance("msvc-products", ServiceInstanceListSupplier.class);
+        assertThat(supplier).isNotNull();
+        while (supplier instanceof DelegatingServiceInstanceListSupplier delegating) {
+            assertThat(supplier).isNotInstanceOf(CachingServiceInstanceListSupplier.class);
+            supplier = delegating.getDelegate();
+        }
     }
 
     @Test

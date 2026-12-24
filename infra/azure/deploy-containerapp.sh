@@ -123,6 +123,25 @@ if [[ "$SERVICE_NAME" == msvc-* ]]; then
 fi
 
 if [[ "$SERVICE_NAME" == msvc-gateway ]]; then
+  # Server-side registration and Gateway health UP do not prove that Gateway's
+  # local Eureka snapshot has fetched Products after an Eureka rollout.
+  products_discovered=false
+  for ((attempt=1; attempt<=12; attempt++)); do
+    if discovery=$(read_private_json "http://localhost:$port/actuator/health") && \
+        jq -e '
+          .status == "UP" and
+          ((.components.discoveryComposite.components.discoveryClient.details.services // []) | index("msvc-products") != null) and
+          ((.components.discoveryComposite.components.eureka.details.applications["MSVC-PRODUCTS"] // 0) > 0)
+        ' >/dev/null <<<"$discovery"; then
+      products_discovered=true; break
+    fi
+    echo "Waiting for Products in Gateway local discovery ($attempt/12)"
+    sleep "$poll_seconds"
+  done
+  [[ "$products_discovered" == true ]] || {
+    echo 'Gateway local discovery does not include Products yet. Eureka registration has not converged.' >&2
+    exit 1
+  }
   # Exercise real routing, discovery, HTTP/TLS and Products on the new Gateway
   # replica. Health alone cannot catch a first-business-request timeout.
   if ! products=$(read_private_json "http://localhost:$port/api/v1/products") || \

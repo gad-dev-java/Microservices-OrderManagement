@@ -93,6 +93,10 @@
             {
               "name": "SPRING_CLOUD_LOADBALANCER_EAGERLOAD_CLIENTS",
               "value": "msvc-products,msvc-customer,msvc-orders,msvc-details-order,msvc-oauth"
+            },
+            {
+              "name": "SPRING_CLOUD_LOADBALANCER_CACHE_ENABLED",
+              "value": "false"
             }
           ]
         }

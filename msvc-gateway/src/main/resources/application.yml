@@ -5,6 +5,9 @@ spring:
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
   cloud:
     loadbalancer:
+      cache:
+        # EurekaDiscoveryClient already caches registry data. Avoid another stale instance list.
+        enabled: false
       eager-load:
         clients:
           - msvc-products
