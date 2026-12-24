@@ -122,6 +122,17 @@ if [[ "$SERVICE_NAME" == msvc-* ]]; then
   [[ "$registered" == true ]] || { echo 'Service was not registered UP with HTTPS/443 in Eureka.' >&2; exit 1; }
 fi
 
+if [[ "$SERVICE_NAME" == msvc-gateway ]]; then
+  # Exercise real routing, discovery, HTTP/TLS and Products on the new Gateway
+  # replica. Health alone cannot catch a first-business-request timeout.
+  if ! products=$(read_private_json "http://localhost:$port/api/v1/products") || \
+      ! jq -e '.status == 200' >/dev/null <<<"$products"; then
+    echo 'Gateway first Products request failed. Review its fallback cause; application health alone is insufficient.' >&2
+    exit 1
+  fi
+  echo 'Gateway first Products request: HTTP 200'
+fi
+
 echo "OK: $SERVICE_NAME, revision $revision, application health UP"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   {

@@ -110,7 +110,7 @@ Las variables de repositorio, en GitHub Settings > Secrets and variables > Actio
 
 Estos identificadores son variables, no contrasenas. Los secrets de Docker Hub y SonarQube existentes siguen usandose exclusivamente en CI. No subas los archivos locales `secrets.*.local.json` ni sus valores a GitHub.
 
-El script `infra/azure/deploy-containerapp.sh` usa la imagen `sha-<commit completo>` que acaba de publicar el CI. Cambia solamente la imagen de la Container App existente, conserva variables, secretos, ingreso y escalado, espera su nueva revision Healthy y consulta `/actuator/health` dentro de la nueva replica mediante Azure CLI autenticada. Las aplicaciones internas no necesitan ingreso publico. Comprueba PostgreSQL/Redis cuando corresponda y el registro HTTPS/443 en Eureka para los seis clientes.
+El script `infra/azure/deploy-containerapp.sh` usa la imagen `sha-<commit completo>` que acaba de publicar el CI. Cambia solamente la imagen de la Container App existente, conserva variables, secretos, ingreso y escalado, espera su nueva revision Healthy y consulta `/actuator/health` dentro de la nueva replica mediante Azure CLI autenticada. Las aplicaciones internas no necesitan ingreso publico. Comprueba PostgreSQL/Redis cuando corresponda y el registro HTTPS/443 en Eureka para los seis clientes. En Gateway exige tambien que la primera peticion GET real a Products en la nueva replica responda 200; no la reintenta para ocultar un fallo de arranque.
 
 Si una app esta Stopped o Stopping, CD se omite y lo indica en el resumen del job: la imagen queda publicada en Docker Hub, pero ningun recurso de Azure se enciende. Encender despues la app no aplica automaticamente una imagen que se omitio; vuelve a ejecutar su workflow una vez iniciado el laboratorio o actualizala manualmente. Una app inexistente o un fallo de salud marca el despliegue como fallido. No se ejecutan migraciones con administrador ni se crean servidores/bases/caches desde CD.
 
@@ -173,3 +173,13 @@ az containerapp revision list --subscription 26da635b-edaa-447e-a63c-44454209325
 ```
 
 No necesitas copiar la nueva etiqueta a params.msvc-gateway.json: el proximo Deploy-All la leera de Azure. `-StartOnly` sirve para iniciar las revisiones existentes; no selecciona versiones, no publica codigo ni cambia imagenes.
+
+## Primera consulta del Gateway
+
+En la prueba controlada, Products ya respondia normalmente y una nueva replica de Gateway tardo unos 4,0 s en su primera consulta, frente a 0,44 s en la siguiente. El costo de inicializacion local dejaba poco margen dentro del TimeLimiter de 5 s. Adelantar al arranque los contextos de LoadBalancer redujo la primera consulta observada en Azure a 1,7 s, conservando el mismo backend y la misma imagen.
+
+La configuracion `spring.cloud.loadbalancer.eager-load.clients` prepara los cinco clientes al arrancar. Su equivalente de entorno `SPRING_CLOUD_LOADBALANCER_EAGERLOAD_CLIENTS` se conserva en params.msvc-gateway.json. `GatewayHttpClientConfiguration` prepara tambien los recursos del cliente Netty usado por Gateway, esperando su warmup en el hilo de arranque con un limite de 30 s. No envia peticiones de negocio ni modifica las opciones de TLS/proxy/pool del cliente. El TimeLimiter de las rutas sigue en 5 s.
+
+La precarga de LoadBalancer se aplico a la configuracion de Azure para comprobar su efecto; la precarga adicional de Netty requiere publicar y desplegar la nueva imagen del codigo. Los tests comprueban que los contextos existan antes de la primera peticion, que se espere la inicializacion del cliente y que un timeout real siga devolviendo 503. La comprobacion de negocio en CD detectara un fallo de esa primera peticion que un simple health UP no detectaba.
+
+Referencias: [inicializacion de HttpClient](https://projectreactor.io/docs/netty/release/reference/http-client.html#_eager_initialization), [precarga de LoadBalancer](https://docs.spring.io/spring-cloud-commons/reference/spring-cloud-commons/loadbalancer.html).

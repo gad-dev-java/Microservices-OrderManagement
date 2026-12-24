@@ -89,6 +89,10 @@
             {
               "name": "EUREKA_HEALTH_CHECK_URL",
               "value": "https://msvc-gateway.happydune-d2672f77.canadacentral.azurecontainerapps.io/actuator/health"
+            },
+            {
+              "name": "SPRING_CLOUD_LOADBALANCER_EAGERLOAD_CLIENTS",
+              "value": "msvc-products,msvc-customer,msvc-orders,msvc-details-order,msvc-oauth"
             }
           ]
         }

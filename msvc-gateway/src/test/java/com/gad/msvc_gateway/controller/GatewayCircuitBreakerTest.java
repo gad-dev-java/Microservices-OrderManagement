@@ -9,6 +9,7 @@ import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTest
 import org.springframework.cloud.circuitbreaker.resilience4j.ReactiveResilience4JCircuitBreakerFactory;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
+import org.springframework.cloud.loadbalancer.support.LoadBalancerClientFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -35,6 +36,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GatewayCircuitBreakerTest {
     @Autowired private WebTestClient web;
     @Autowired private ReactiveResilience4JCircuitBreakerFactory factory;
+    @Autowired private LoadBalancerClientFactory loadBalancerClients;
+
+    @Test
+    void initializesServiceContextsBeforeTheFirstBusinessRequest() {
+        assertThat(loadBalancerClients.getContextNames()).contains(
+                "msvc-products", "msvc-customer", "msvc-orders", "msvc-details-order", "msvc-oauth");
+    }
 
     @Test
     void forwardsGetToFallbackWhenUpstreamExceedsTheTimeout() {
