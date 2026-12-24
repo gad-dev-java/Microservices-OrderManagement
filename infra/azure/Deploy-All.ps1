@@ -217,7 +217,7 @@ try {
             } catch { $imageIssues += $_.Exception.Message }
         }
         $secretMap = @{}; $secretsFile = $null
-        if ($name -like 'msvc-*') {
+        if ($name -like 'msvc-*' -or (Test-Path -LiteralPath (Join-Path $PSScriptRoot "secrets.$name.local.json"))) {
             $secretsFile = Join-Path $PSScriptRoot "secrets.$name.local.json"
             $secrets = @((Get-Content -LiteralPath $secretsFile -Raw -Encoding UTF8 | ConvertFrom-Json).parameters.secrets.value.arrayValue)
             foreach ($secret in $secrets) {

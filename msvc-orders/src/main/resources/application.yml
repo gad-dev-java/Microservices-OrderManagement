@@ -5,4 +5,20 @@ spring:
     redis:
       client-type: jedis
   config:
-    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+    import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+management:
+  prometheus:
+    metrics:
+      export:
+        enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
+  tracing:
+    export:
+      enabled: false

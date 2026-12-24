@@ -1,126 +1,148 @@
 {
-  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
-  "contentVersion": "1.0.0.0",
-  "parameters": {
-    "subscriptionId": {
-      "value": "26da635b-edaa-447e-a63c-444542093251"
-    },
-    "name": {
-      "value": "msvc-orders"
-    },
-    "location": {
-      "value": "canadacentral"
-    },
-    "environmentName": {
-      "value": "managedEnvironment-rgordermanagement-b791"
-    },
-    "environmentId": {
-      "value": "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791"
-    },
-    "workspaceName": {
-      "value": "workspace-rgordermanageme-b791"
-    },
-    "workspaceLocation": {
-      "value": "canadacentral"
-    },
-    "registries": {
-      "value": []
-    },
-    "ingress": {
-      "value": {
-        "external": false,
-        "targetPort": 18033,
-        "transport": "auto"
-      }
-    },
-    "containers": {
-      "value": [
-        {
-          "name": "msvc-orders",
-          "resources": {
-            "cpu": 0.5,
-            "memory": "1Gi"
-          },
-          "env": [
-            {
-              "name": "SERVER_PORT",
-              "value": "18033"
-            },
-            {
-              "name": "CONFIG_SERVER_URL",
-              "value": "https://config-server.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io"
-            },
-            {
-              "name": "ORDERS_DB_URL",
-              "value": "jdbc:postgresql://db-order-management.postgres.database.azure.com:5432/msvc-orders?sslmode=require"
-            },
-            {
-              "name": "ORDERS_DB_USERNAME",
-              "value": "orders_app"
-            },
-            {
-              "name": "ORDERS_DB_PASSWORD",
-              "secretRef": "db-password"
-            },
-            {
-              "name": "SPRING_DATA_REDIS_URL",
-              "secretRef": "redis-url"
-            },
-            {
-              "name": "OAUTH_PUBLIC_KEY",
-              "secretRef": "oauth-public-key"
-            },
-            {
-              "name": "SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE",
-              "value": "5"
-            },
-            {
-              "name": "SPRING_DATASOURCE_HIKARI_MINIMUMIDLE",
-              "value": "0"
-            },
-            {
-              "name": "SPRING_DOCKER_COMPOSE_ENABLED",
-              "value": "false"
-            },
-            {
-              "name": "EUREKA_URL",
-              "value": "https://eureka-server.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/eureka/"
-            },
-            {
-              "name": "EUREKA_HOSTNAME",
-              "value": "msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io"
-            },
-            {
-              "name": "EUREKA_PORT",
-              "value": "443"
-            },
-            {
-              "name": "EUREKA_NON_SECURE_PORT_ENABLED",
-              "value": "false"
-            },
-            {
-              "name": "EUREKA_SECURE_PORT",
-              "value": "443"
-            },
-            {
-              "name": "EUREKA_SECURE_PORT_ENABLED",
-              "value": "true"
-            },
-            {
-              "name": "EUREKA_HOME_PAGE_URL",
-              "value": "https://msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/"
-            },
-            {
-              "name": "EUREKA_STATUS_PAGE_URL",
-              "value": "https://msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/actuator/info"
-            },
-            {
-              "name": "EUREKA_HEALTH_CHECK_URL",
-              "value": "https://msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/actuator/health"
-            }
-          ]
-        }
-      ]
-    }
-  }
+    "$schema":  "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+    "contentVersion":  "1.0.0.0",
+    "parameters":  {
+                       "subscriptionId":  {
+                                              "value":  "26da635b-edaa-447e-a63c-444542093251"
+                                          },
+                       "name":  {
+                                    "value":  "msvc-orders"
+                                },
+                       "location":  {
+                                        "value":  "canadacentral"
+                                    },
+                       "environmentName":  {
+                                               "value":  "managedEnvironment-rgordermanagement-b791"
+                                           },
+                       "environmentId":  {
+                                             "value":  "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791"
+                                         },
+                       "workspaceName":  {
+                                             "value":  "workspace-rgordermanageme-b791"
+                                         },
+                       "workspaceLocation":  {
+                                                 "value":  "canadacentral"
+                                             },
+                       "registries":  {
+                                          "value":  [
+
+                                                    ]
+                                      },
+                       "ingress":  {
+                                       "value":  {
+                                                     "external":  false,
+                                                     "targetPort":  18033,
+                                                     "transport":  "auto"
+                                                 }
+                                   },
+                       "containers":  {
+                                          "value":  [
+                                                        {
+                                                            "name":  "msvc-orders",
+                                                            "resources":  {
+                                                                              "cpu":  0.5,
+                                                                              "memory":  "1Gi"
+                                                                          },
+                                                            "env":  [
+                                                                        {
+                                                                            "name":  "SERVER_PORT",
+                                                                            "value":  "18033"
+                                                                        },
+                                                                        {
+                                                                            "name":  "CONFIG_SERVER_URL",
+                                                                            "value":  "https://config-server.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io"
+                                                                        },
+                                                                        {
+                                                                            "name":  "ORDERS_DB_URL",
+                                                                            "value":  "jdbc:postgresql://db-order-management.postgres.database.azure.com:5432/msvc-orders?sslmode=require"
+                                                                        },
+                                                                        {
+                                                                            "name":  "ORDERS_DB_USERNAME",
+                                                                            "value":  "orders_app"
+                                                                        },
+                                                                        {
+                                                                            "name":  "ORDERS_DB_PASSWORD",
+                                                                            "secretRef":  "db-password"
+                                                                        },
+                                                                        {
+                                                                            "name":  "SPRING_DATA_REDIS_URL",
+                                                                            "secretRef":  "redis-url"
+                                                                        },
+                                                                        {
+                                                                            "name":  "OAUTH_PUBLIC_KEY",
+                                                                            "secretRef":  "oauth-public-key"
+                                                                        },
+                                                                        {
+                                                                            "name":  "SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE",
+                                                                            "value":  "5"
+                                                                        },
+                                                                        {
+                                                                            "name":  "SPRING_DATASOURCE_HIKARI_MINIMUMIDLE",
+                                                                            "value":  "0"
+                                                                        },
+                                                                        {
+                                                                            "name":  "SPRING_DOCKER_COMPOSE_ENABLED",
+                                                                            "value":  "false"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_URL",
+                                                                            "value":  "https://eureka-server.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/eureka/"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_HOSTNAME",
+                                                                            "value":  "msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_PORT",
+                                                                            "value":  "443"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_NON_SECURE_PORT_ENABLED",
+                                                                            "value":  "false"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_SECURE_PORT",
+                                                                            "value":  "443"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_SECURE_PORT_ENABLED",
+                                                                            "value":  "true"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_HOME_PAGE_URL",
+                                                                            "value":  "https://msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_STATUS_PAGE_URL",
+                                                                            "value":  "https://msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/actuator/info"
+                                                                        },
+                                                                        {
+                                                                            "name":  "EUREKA_HEALTH_CHECK_URL",
+                                                                            "value":  "https://msvc-orders.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io/actuator/health"
+                                                                        },
+                                                                        {
+                                                                            "name":  "SPRING_PROFILES_ACTIVE",
+                                                                            "value":  "observability-cloud"
+                                                                        },
+                                                                        {
+                                                                            "name":  "GRAFANA_CLOUD_OTLP_ENDPOINT",
+                                                                            "value":  "https://otlp-gateway-prod-sa-east-1.grafana.net/otlp"
+                                                                        },
+                                                                        {
+                                                                            "name":  "GRAFANA_CLOUD_AUTH_HEADER",
+                                                                            "secretRef":  "grafana-cloud-auth"
+                                                                        },
+                                                                        {
+                                                                            "name":  "OBSERVABILITY_ENVIRONMENT",
+                                                                            "value":  "azure"
+                                                                        },
+                                                                        {
+                                                                            "name":  "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE",
+                                                                            "value":  "health,info"
+                                                                        }
+                                                                    ]
+                                                        }
+                                                    ]
+                                      }
+                   }
 }

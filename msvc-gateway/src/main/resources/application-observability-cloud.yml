@@ -1,0 +1,72 @@
+spring:
+  reactor:
+    context-propagation: auto
+  cloud:
+    gateway:
+      server:
+        webflux:
+          metrics:
+            enabled: true
+          observability:
+            enabled: true
+    openfeign:
+      micrometer:
+        enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  prometheus:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${OBSERVABILITY_ENVIRONMENT:azure}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: ${GRAFANA_CLOUD_OTLP_ENDPOINT}/v1/metrics
+        headers:
+          Authorization: ${GRAFANA_CLOUD_AUTH_HEADER}
+        step: ${OTLP_METRICS_STEP:60s}
+        connect-timeout: 5s
+        read-timeout: 10s
+        aggregation-temporality: cumulative
+        base-time-unit: seconds
+        histogram-flavor: explicit-bucket-histogram
+  tracing:
+    export:
+      enabled: true
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+    propagation:
+      type: w3c
+  opentelemetry:
+    resource-attributes:
+      "[service.name]": ${spring.application.name}
+      "[service.namespace]": order-management
+      "[service.instance.id]": ${CONTAINER_APP_REPLICA_NAME:${HOSTNAME:local-cloud-test}}
+      "[deployment.environment.name]": ${OBSERVABILITY_ENVIRONMENT:azure}
+    tracing:
+      export:
+        otlp:
+          transport: http
+          endpoint: ${GRAFANA_CLOUD_OTLP_ENDPOINT}/v1/traces
+          headers:
+            Authorization: ${GRAFANA_CLOUD_AUTH_HEADER}
+
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "

@@ -23,3 +23,19 @@ resilience4j:
         # Allow the initial discovery/connection/cache work more than the library's 1s default.
         timeout-duration: ${GATEWAY_REQUEST_TIMEOUT:5s}
         cancel-running-future: true
+management:
+  prometheus:
+    metrics:
+      export:
+        enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
+  tracing:
+    export:
+      enabled: false

@@ -1,67 +1,89 @@
 {
-  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
-  "contentVersion": "1.0.0.0",
-  "parameters": {
-    "subscriptionId": {
-      "value": "26da635b-edaa-447e-a63c-444542093251"
-    },
-    "name": {
-      "value": "eureka-server"
-    },
-    "location": {
-      "value": "canadacentral"
-    },
-    "minReplicas": {
-      "value": 1
-    },
-    "maxReplicas": {
-      "value": 1
-    },
-    "environmentName": {
-      "value": "managedEnvironment-rgordermanagement-b791"
-    },
-    "createEnvironment": {
-      "value": false
-    },
-    "environmentId": {
-      "value": "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791"
-    },
-    "workspaceName": {
-      "value": "workspace-rgordermanageme-b791"
-    },
-    "workspaceLocation": {
-      "value": "canadacentral"
-    },
-    "registries": {
-      "value": []
-    },
-    "ingress": {
-      "value": {
-        "external": false,
-        "targetPort": 8761,
-        "transport": "auto"
-      }
-    },
-    "containers": {
-      "value": [
-        {
-          "name": "eureka-server",
-          "resources": {
-            "cpu": 0.5,
-            "memory": "1Gi"
-          },
-          "env": [
-            {
-              "name": "SERVER_PORT",
-              "value": "8761"
-            },
-            {
-              "name": "CONFIG_SERVER_URL",
-              "value": "https://config-server.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io"
-            }
-          ]
-        }
-      ]
-    }
-  }
+    "$schema":  "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+    "contentVersion":  "1.0.0.0",
+    "parameters":  {
+                       "subscriptionId":  {
+                                              "value":  "26da635b-edaa-447e-a63c-444542093251"
+                                          },
+                       "name":  {
+                                    "value":  "eureka-server"
+                                },
+                       "location":  {
+                                        "value":  "canadacentral"
+                                    },
+                       "minReplicas":  {
+                                           "value":  1
+                                       },
+                       "maxReplicas":  {
+                                           "value":  1
+                                       },
+                       "environmentName":  {
+                                               "value":  "managedEnvironment-rgordermanagement-b791"
+                                           },
+                       "createEnvironment":  {
+                                                 "value":  false
+                                             },
+                       "environmentId":  {
+                                             "value":  "/subscriptions/26da635b-edaa-447e-a63c-444542093251/resourceGroups/rg-order-management/providers/Microsoft.App/managedEnvironments/managedEnvironment-rgordermanagement-b791"
+                                         },
+                       "workspaceName":  {
+                                             "value":  "workspace-rgordermanageme-b791"
+                                         },
+                       "workspaceLocation":  {
+                                                 "value":  "canadacentral"
+                                             },
+                       "registries":  {
+                                          "value":  [
+
+                                                    ]
+                                      },
+                       "ingress":  {
+                                       "value":  {
+                                                     "external":  false,
+                                                     "targetPort":  8761,
+                                                     "transport":  "auto"
+                                                 }
+                                   },
+                       "containers":  {
+                                          "value":  [
+                                                        {
+                                                            "name":  "eureka-server",
+                                                            "resources":  {
+                                                                              "cpu":  0.5,
+                                                                              "memory":  "1Gi"
+                                                                          },
+                                                            "env":  [
+                                                                        {
+                                                                            "name":  "SERVER_PORT",
+                                                                            "value":  "8761"
+                                                                        },
+                                                                        {
+                                                                            "name":  "CONFIG_SERVER_URL",
+                                                                            "value":  "https://config-server.internal.happydune-d2672f77.canadacentral.azurecontainerapps.io"
+                                                                        },
+                                                                        {
+                                                                            "name":  "SPRING_PROFILES_ACTIVE",
+                                                                            "value":  "observability-cloud"
+                                                                        },
+                                                                        {
+                                                                            "name":  "GRAFANA_CLOUD_OTLP_ENDPOINT",
+                                                                            "value":  "https://otlp-gateway-prod-sa-east-1.grafana.net/otlp"
+                                                                        },
+                                                                        {
+                                                                            "name":  "GRAFANA_CLOUD_AUTH_HEADER",
+                                                                            "secretRef":  "grafana-cloud-auth"
+                                                                        },
+                                                                        {
+                                                                            "name":  "OBSERVABILITY_ENVIRONMENT",
+                                                                            "value":  "azure"
+                                                                        },
+                                                                        {
+                                                                            "name":  "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE",
+                                                                            "value":  "health,info"
+                                                                        }
+                                                                    ]
+                                                        }
+                                                    ]
+                                      }
+                   }
 }
