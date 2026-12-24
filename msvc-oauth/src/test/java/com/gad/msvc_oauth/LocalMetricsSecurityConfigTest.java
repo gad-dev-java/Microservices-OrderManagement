@@ -8,12 +8,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.csrf.CsrfToken;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest(properties = "management.tracing.export.enabled=false")
 @AutoConfigureMockMvc
@@ -26,8 +29,10 @@ class LocalMetricsSecurityConfigTest {
     void permitsOnlyReadingLocalMetrics() throws Exception {
         mvc.perform(get("/actuator/prometheus")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("jvm_memory_used_bytes")))
-                .andExpect(content().string(containsString("application=\"msvc-oauth\"")));
+                .andExpect(content().string(containsString("application=\"msvc-oauth\"")))
+                .andExpect(request().attribute(CsrfToken.class.getName(), instanceOf(CsrfToken.class)));
         mvc.perform(post("/actuator/prometheus")).andExpect(status().isForbidden());
+        mvc.perform(post("/actuator/prometheus").with(csrf())).andExpect(status().isForbidden());
     }
 
     @Test
