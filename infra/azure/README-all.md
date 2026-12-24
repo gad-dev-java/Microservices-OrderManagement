@@ -19,6 +19,31 @@ En DataGrip abre una conexion como **administrador** a cada base de la tabla y e
 
 Los cuatro SQL se pueden repetir sin borrar datos. El script comprueba los permisos actuales de cada base antes de desplegar aplicaciones.
 
+## Versiones de las imagenes
+
+Las ocho plantillas de parametros ya no incluyen una imagen latest. `template.json` exige el parametro `containerImage`, sin valor predeterminado. `Deploy-All.ps1` lo completa en sus parametros temporales antes de validar o desplegar:
+
+1. Una imagen indicada en `-ImageOverrides` tiene prioridad: es una eleccion explicita para actualizar, restaurar una version o crear una app nueva.
+2. Si la app existe, conserva la imagen de su revision actual lista en Azure. Esa es la version que dejo CD; una etiqueta antigua escrita en los parametros locales no la sustituye.
+3. Si la app no existe, necesita una imagen en `-ImageOverrides` o un `containerImage.value` explicito en su archivo de parametros.
+
+Se admiten referencias de cada repositorio `docker.io/kayron987/<servicio>` con etiqueta `sha-<40 caracteres>`, version completa como `1.0.0` o digest `@sha256:<64 caracteres>`. No se despliegan latest, etiquetas sin version ni una imagen perteneciente a otro servicio.
+
+Si una aplicacion existente todavia usa latest, primero ejecuta correctamente su CD para dejar una imagen sha, o elige una version concreta mediante ImageOverrides. El script no convierte latest consultando Docker Hub: esa etiqueta podria haber cambiado desde que arranco el contenedor.
+
+Antes de aplicar cada servicio, vuelve a comprobar su revision observada. Si CD cambio la revision durante la validacion, el script se detiene en lugar de sobrescribirla. Una revision pendiente o fallida tambien requiere resolverse primero. Evita ejecutar un despliegue completo a la vez que CD: esta comprobacion detecta cambios entre fases, no es un bloqueo transaccional con GitHub Actions.
+
+Ejemplo de eleccion explicita para Gateway, usando el commit cuyo CI ya publico la imagen:
+
+```powershell
+$gatewayCommit = (git rev-parse HEAD).Trim()
+& ".\infra\azure\Deploy-All.ps1" -ImageOverrides @{
+    'msvc-gateway' = "docker.io/kayron987/msvc-gateway:sha-$gatewayCommit"
+}
+```
+
+Las otras siete aplicaciones mantienen sus versiones de Azure. Para crear varias aplicaciones que no existen todavia, indica una entrada para cada una; no se supone que todas fueron publicadas desde el mismo commit.
+
 ## Un comando para desplegar todo
 
 Desde PowerShell:
@@ -34,11 +59,11 @@ El script:
 1. Verifica destinos, referencias a secretos, la clave Redis compartida y la coherencia de los secretos OAuth. No muestra los valores.
 2. Comprueba que existe el entorno compartido y Redis. Si PostgreSQL esta detenido, lo inicia. Requiere la regla `0.0.0.0` a `0.0.0.0` ya elegida para permitir conexiones desde Azure en este laboratorio; no vuelve a crear las 161 reglas ni amplia el acceso.
 3. Abre cuatro conexiones JDBC como usuarios de aplicacion y comprueba CONNECT, USAGE, CREATE y TLS. No crea tablas en esta comprobacion y no solicita la contrasena de administrador. Si faltan permisos, se detiene antes de desplegar aplicaciones.
-4. Valida las ocho plantillas y despliega en orden: Config Server, Eureka, Products, Details Order, Customer, Orders, OAuth y Gateway. Fuerza `createEnvironment=false`, `minReplicas=1` y `maxReplicas=1` para reutilizar el entorno y mantener cada servicio listo durante las pruebas.
+4. Resuelve las imagenes versionadas, valida las ocho plantillas y despliega en orden: Config Server, Eureka, Products, Details Order, Customer, Orders, OAuth y Gateway. Fuerza `createEnvironment=false`, `minReplicas=1` y `maxReplicas=1` para reutilizar el entorno y mantener cada servicio listo durante las pruebas.
 5. Calcula las URLs desde el dominio real del entorno. Ajusta Config Server, Eureka, issuer OAuth y la redireccion de Gateway en archivos temporales de parametros sin credenciales. Los originales y el repositorio remoto de configs no se modifican. OAuth y Gateway reciben `SPRING_APPLICATION_JSON` con las URLs HTTPS para que prevalezcan sobre los valores localhost del Config Server. Conserva sus referencias a secretos.
 6. Espera la salud UP, comprueba PostgreSQL y Redis desde las aplicaciones que los usan y verifica los seis registros en Eureka con HTTPS/443. Antes de Gateway comprueba tambien los metadatos de descubrimiento de OAuth. Esto confirma el arranque y las conexiones, no sustituye una prueba completa del login y las operaciones de negocio.
 
-Config Server, Eureka y los cuatro servicios de negocio mantienen ingreso interno. OAuth y Gateway mantienen el ingreso publico definido en sus plantillas. Las aplicaciones existentes tambien se actualizan con sus parametros actuales; esto puede reiniciarlas. El script usa las imagenes configuradas en los parametros y no las compila ni publica.
+Config Server, Eureka y los cuatro servicios de negocio mantienen ingreso interno. OAuth y Gateway mantienen el ingreso publico definido en sus plantillas. Las aplicaciones existentes tambien se actualizan con sus parametros actuales; esto puede reiniciarlas. El script conserva las imagenes de Azure salvo una eleccion explicita con ImageOverrides; no las compila ni publica.
 
 ## Validar sin desplegar
 
@@ -64,7 +89,47 @@ El script se detiene en el servicio que falla; conserva los servicios anteriores
 
 Los ocho servicios quedan encendidos con una replica cada uno tras el despliegue, y PostgreSQL/Redis tienen su facturacion independiente. Deten las aplicaciones y PostgreSQL cuando termines las pruebas; Redis administrado no se pausa.
 
-## Publicar y actualizar solamente Gateway
+## Despliegue automatico desde GitHub Actions
+
+Los ocho workflows `ci-<servicio>.yml` tienen ahora un job `deploy` que llama a `.github/workflows/reusable-azure-deploy.yml`. El orden es pruebas/JaCoCo, quality gate SonarQube, construccion y Trivy, publicacion Docker Hub, despliegue y comprobaciones Azure. El workflow Java reutilizable existente conserva su comportamiento.
+
+Cada workflow se activa por los archivos de su servicio. Un push a master que modifica un servicio actualiza ese servicio. Cambiar varios servicios o los workflows compartidos puede activar varios pipelines. Los pull requests y tags publican/validan segun las reglas de CI anteriores, pero no ejecutan CD: Azure se actualiza solo desde master. Los cambios de infra por si solos no despliegan aplicaciones, salvo el script de CD que se incluye en los filtros de los ocho workflows.
+
+La conexion ya esta preparada con OIDC: identidad administrada `id-gha-order-management`, federacion del repositorio `gad-dev-java/Microservices-OrderManagement` para `refs/heads/master`, rol Container Apps Contributor en cada una de las ocho aplicaciones existentes y permisos de lectura/vinculacion solo en el entorno compartido (Container Apps Contributor sobre ese recurso, que permite join sin permitir modificar o eliminar el entorno). No tiene roles sobre PostgreSQL, Redis ni toda la suscripcion. No se crea un client secret de Azure.
+
+Las variables de repositorio, en GitHub Settings > Secrets and variables > Actions > Variables, son:
+
+| Variable | Uso |
+| --- | --- |
+| `AZURE_DEPLOY_ENABLED` | `true` habilita CD; `false` permite continuar CI/publicacion sin desplegar |
+| `AZURE_CLIENT_ID` | Client ID de la identidad administrada de despliegue |
+| `AZURE_TENANT_ID` | Tenant de la suscripcion |
+| `AZURE_SUBSCRIPTION_ID` | Suscripcion del laboratorio |
+| `AZURE_RESOURCE_GROUP` | `rg-order-management` |
+| `DOCKERHUB_USERNAME` | Namespace de Docker Hub ya configurado |
+
+Estos identificadores son variables, no contrasenas. Los secrets de Docker Hub y SonarQube existentes siguen usandose exclusivamente en CI. No subas los archivos locales `secrets.*.local.json` ni sus valores a GitHub.
+
+El script `infra/azure/deploy-containerapp.sh` usa la imagen `sha-<commit completo>` que acaba de publicar el CI. Cambia solamente la imagen de la Container App existente, conserva variables, secretos, ingreso y escalado, espera su nueva revision Healthy y consulta `/actuator/health` dentro de la nueva replica mediante Azure CLI autenticada. Las aplicaciones internas no necesitan ingreso publico. Comprueba PostgreSQL/Redis cuando corresponda y el registro HTTPS/443 en Eureka para los seis clientes.
+
+Si una app esta Stopped o Stopping, CD se omite y lo indica en el resumen del job: la imagen queda publicada en Docker Hub, pero ningun recurso de Azure se enciende. Encender despues la app no aplica automaticamente una imagen que se omitio; vuelve a ejecutar su workflow una vez iniciado el laboratorio o actualizala manualmente. Una app inexistente o un fallo de salud marca el despliegue como fallido. No se ejecutan migraciones con administrador ni se crean servidores/bases/caches desde CD.
+
+Las ejecuciones de master del mismo servicio esperan, en lugar de cancelar una actualizacion de Azure a mitad. Los PR conservan la cancelacion de ejecuciones antiguas. Los servicios distintos pueden desplegarse de forma independiente.
+
+Para empezar, sube los cambios de los workflows, del script y del servicio:
+
+```powershell
+git add -- .github/workflows infra/azure msvc-gateway
+git diff --cached --name-only
+git commit -m "Add OIDC continuous deployment for all Azure Container Apps"
+git push origin master
+```
+
+Revisa los jobs de despliegue de los ocho workflows en GitHub Actions. Un resumen UP significa que esa revision se verifico; un despliegue omitido significa que no se cambio Azure. Si una comprobacion falla despues de actualizar la imagen, el job falla y los recursos se conservan: no hay rollback automatico. Las aplicaciones deben haber sido creadas antes con Deploy-All.
+
+CD no cambia `params.<servicio>.json` ni hace commits desde GitHub Actions. Deploy-All consulta las versiones de Azure y las incorpora a sus parametros temporales. Por eso un despliegue completo conserva las versiones que dejo CD, aunque los archivos locales incluyan un containerImage antiguo. Una eleccion en ImageOverrides es intencionada y si puede cambiar la version.
+
+## Actualizacion manual de Gateway (alternativa al CD)
 
 El workflow `ci-msvc-gateway.yml` publica la imagen cuando hay cambios de Gateway en master. Primero ejecuta tests, SonarQube y Trivy; si todo pasa, publica `kayron987/msvc-gateway:latest` y `kayron987/msvc-gateway:sha-<commit completo>`. Se recomienda usar la etiqueta del commit para identificar exactamente la version desplegada.
 
@@ -94,13 +159,7 @@ az containerapp update `
   --image $image `
   --query properties.latestRevisionName --output tsv
 
-if ($LASTEXITCODE -ne 0) { throw 'No se actualizo Gateway; no guardes aun la nueva imagen en parametros.' }
-
-# Conserva la version elegida para futuros despliegues completos.
-$parameterPath = Join-Path $PWD 'infra/azure/params.msvc-gateway.json'
-$document = Get-Content -LiteralPath $parameterPath -Raw | ConvertFrom-Json
-$document.parameters.containers.value[0].image = $image
-[IO.File]::WriteAllText($parameterPath, ($document | ConvertTo-Json -Depth 40), [Text.UTF8Encoding]::new($false))
+if ($LASTEXITCODE -ne 0) { throw 'No se actualizo Gateway.' }
 ```
 
 Cambiar la imagen crea una nueva revision de Gateway y conserva sus variables, referencias a secretos, ingreso y replicas existentes. No ejecutes template.json directamente con los parametros sin los overrides de Deploy-All: las URLs OAuth en ejecucion se calculan por el script general. El comando anterior actualiza solamente la imagen de la aplicacion existente.
@@ -113,4 +172,4 @@ Invoke-RestMethod 'https://msvc-gateway.happydune-d2672f77.canadacentral.azureco
 az containerapp revision list --subscription 26da635b-edaa-447e-a63c-444542093251 --resource-group rg-order-management --name msvc-gateway --output table
 ```
 
-El cambio local de `params.msvc-gateway.json` se puede guardar luego en un commit separado; al tocar solo infra/azure no vuelve a disparar el CI de Gateway. `-StartOnly` sirve para iniciar aplicaciones existentes, no para publicar codigo ni cambiar imagenes.
+No necesitas copiar la nueva etiqueta a params.msvc-gateway.json: el proximo Deploy-All la leera de Azure. `-StartOnly` sirve para iniciar las revisiones existentes; no selecciona versiones, no publica codigo ni cambia imagenes.

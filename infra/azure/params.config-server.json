@@ -46,7 +46,6 @@
       "value": [
         {
           "name": "config-server",
-          "image": "docker.io/kayron987/config-server:latest",
           "resources": {
             "cpu": 0.5,
             "memory": "1Gi"

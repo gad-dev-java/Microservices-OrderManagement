@@ -15,7 +15,16 @@
       "type": "string"
     },
     "containers": {
-      "type": "array"
+      "type": "array",
+      "minLength": 1,
+      "maxLength": 1
+    },
+    "containerImage": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "Explicit versioned image. Deploy-All resolves the current Azure revision or an intentional override; there is no latest default."
+      }
     },
     "minReplicas": {
       "type": "int",
@@ -75,7 +84,7 @@
           "ingress": "[parameters('ingress')]"
         },
         "template": {
-          "containers": "[parameters('containers')]",
+          "containers": "[array(union(first(parameters('containers')), createObject('image', parameters('containerImage'))))]",
           "scale": {
             "minReplicas": "[parameters('minReplicas')]",
             "maxReplicas": "[parameters('maxReplicas')]"

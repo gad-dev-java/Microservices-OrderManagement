@@ -37,7 +37,6 @@
       "value": [
         {
           "name": "msvc-oauth",
-          "image": "docker.io/kayron987/msvc-oauth:latest",
           "resources": {
             "cpu": 0.5,
             "memory": "1Gi"

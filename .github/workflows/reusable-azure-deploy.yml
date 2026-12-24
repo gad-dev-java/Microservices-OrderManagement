@@ -1,0 +1,55 @@
+name: Reusable Azure Container Apps deployment
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        description: 'Nombre del microservicio y de su Container App existente'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Actualizar Container App y comprobar salud
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.AZURE_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: azure-deploy-${{ github.repository }}-${{ inputs.service-name }}
+      cancel-in-progress: false
+    env:
+      SERVICE_NAME: ${{ inputs.service-name }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+    steps:
+      - name: Descargar codigo del commit publicado
+        uses: actions/checkout@v7
+
+      - name: Validar conexion configurada
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_RESOURCE_GROUP DOCKERHUB_USERNAME; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Falta la variable de repositorio $name."
+              exit 1
+            fi
+          done
+
+      - name: Autenticarse en Azure mediante OIDC
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Actualizar solo la imagen y verificar la nueva revision
+        shell: bash
+        run: bash infra/azure/deploy-containerapp.sh

@@ -9,16 +9,20 @@ on:
       - 'eureka-server/**'
       - '.github/workflows/ci-eureka-server.yml'
       - '.github/workflows/reusable-java-ci.yml'
+      - '.github/workflows/reusable-azure-deploy.yml'
+      - 'infra/azure/deploy-containerapp.sh'
   pull_request:
     branches: [master]
     paths:
       - 'eureka-server/**'
       - '.github/workflows/ci-eureka-server.yml'
       - '.github/workflows/reusable-java-ci.yml'
+      - '.github/workflows/reusable-azure-deploy.yml'
+      - 'infra/azure/deploy-containerapp.sh'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
@@ -30,3 +34,14 @@ jobs:
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  deploy:
+    name: Despliegue automatico en Azure
+    needs: ci
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.AZURE_DEPLOY_ENABLED == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-azure-deploy.yml
+    with:
+      service-name: 'eureka-server'

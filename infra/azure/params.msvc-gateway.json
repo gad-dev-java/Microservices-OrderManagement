@@ -37,7 +37,6 @@
       "value": [
         {
           "name": "msvc-gateway",
-          "image": "docker.io/kayron987/msvc-gateway:latest",
           "resources": {
             "cpu": 0.5,
             "memory": "1Gi"

@@ -3,6 +3,7 @@
 param(
     [switch]$ValidateOnly,
     [switch]$StartOnly,
+    [hashtable]$ImageOverrides = @{},
     [string]$PostgresDriver,
     [ValidateRange(1, 30)][int]$VerificationAttempts = 12,
     [ValidateRange(1, 30)][int]$VerificationIntervalSeconds = 10
@@ -56,6 +57,44 @@ function Set-EnvironmentValue($Container, [string]$Name, [string]$Value) {
         $entries[0] | Add-Member -NotePropertyName value -NotePropertyValue $Value -Force
     } else {
         $Container.env = @($Container.env) + [pscustomobject]@{ name=$Name; value=$Value }
+    }
+}
+function Assert-VersionedImage([string]$Name, [string]$Image) {
+    $repository = 'kayron987/' + $Name
+    $prefix = '^(?:docker\.io/)?' + [regex]::Escape($repository)
+    $version = '(?::(?:sha-[0-9a-f]{40}|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z_.-]+)?)|@sha256:[0-9a-f]{64})$'
+    if ([string]::IsNullOrWhiteSpace($Image) -or $Image -cnotmatch ($prefix + $version)) {
+        throw "$Name no tiene una imagen versionada valida. Usa su CD o -ImageOverrides con una etiqueta sha-<40 caracteres>, una version como 1.0.0 o un digest sha256; latest no se despliega."
+    }
+    if ($Image.StartsWith('docker.io/')) { return $Image }
+    return ('docker.io/' + $Image)
+}
+function Select-ServiceImage([string]$Name, $App, $Parameters) {
+    if ($ImageOverrides.ContainsKey($Name)) {
+        return [pscustomobject]@{ Image=(Assert-VersionedImage $Name ([string]$ImageOverrides[$Name])); Source='Override'; Revision=$null }
+    }
+    if ($App) {
+        $revisionName = $App.properties.latestRevisionName
+        if (-not $revisionName -or $App.properties.latestReadyRevisionName -ne $revisionName) {
+            throw "$Name tiene una revision pendiente o fallida. Espera a que termine el CD o resuelve esa revision antes de desplegar todo."
+        }
+        $revision = Invoke-AzureJson @('containerapp','revision','show','--resource-group',$resourceGroup,
+            '--name',$Name,'--revision',$revisionName)
+        $containers = @($revision.properties.template.containers | Where-Object name -eq $Name)
+        if ($containers.Count -ne 1) { throw "No se pudo identificar la imagen desplegada de $Name." }
+        return [pscustomobject]@{ Image=(Assert-VersionedImage $Name $containers[0].image); Source='Azure'; Revision=$revisionName }
+    }
+    if ($Parameters.containerImage -and $Parameters.containerImage.value) {
+        return [pscustomobject]@{ Image=(Assert-VersionedImage $Name $Parameters.containerImage.value); Source='Template'; Revision=$null }
+    }
+    throw "$Name no existe en Azure. Indica su imagen inicial en -ImageOverrides o en el parametro containerImage; no hay version por defecto."
+}
+function Assert-UnchangedImage($Plan) {
+    if ($Plan.ImageSelection.Source -ne 'Azure') { return }
+    $current = Invoke-AzureJson @('containerapp','show','--resource-group',$resourceGroup,'--name',$Plan.Name)
+    if ($current.properties.latestRevisionName -ne $Plan.ImageSelection.Revision -or
+        $current.properties.latestReadyRevisionName -ne $Plan.ImageSelection.Revision) {
+        throw "La revision de $($Plan.Name) cambio durante la validacion. No se sobrescribio su nueva version: espera al CD y vuelve a ejecutar Deploy-All."
     }
 }
 function Read-PrivateJson([string]$Url) {
@@ -133,6 +172,10 @@ function Wait-Service($Plan) {
 
 try {
     if ($ValidateOnly -and $StartOnly) { throw 'Usa ValidateOnly o StartOnly, no ambos.' }
+    if ($StartOnly -and $ImageOverrides.Count -gt 0) { throw 'StartOnly no cambia imagenes; no uses ImageOverrides en ese modo.' }
+    foreach ($key in $ImageOverrides.Keys) {
+        if ($key -notin $order) { throw "Servicio desconocido en ImageOverrides: $key" }
+    }
     Get-Command az -ErrorAction Stop | Out-Null
     Get-Command java -ErrorAction Stop | Out-Null
     if (-not $PostgresDriver) {
@@ -151,6 +194,8 @@ try {
     $domain = $environment.properties.defaultDomain
     if ($domain -notmatch '^[a-z0-9-]+\.canadacentral\.azurecontainerapps\.io$') { throw 'Dominio o region inesperados del entorno.' }
     $environmentId = "/subscriptions/$subscriptionId/resourceGroups/$resourceGroup/providers/Microsoft.App/managedEnvironments/$environmentName"
+    $existing = @(Invoke-AzureJson @('containerapp','list','--resource-group',$resourceGroup))
+    $imageIssues = @()
     foreach ($name in $order) {
         $parameterFile = Join-Path $PSScriptRoot "params.$name.json"
         $document = Get-Content -LiteralPath $parameterFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -161,6 +206,16 @@ try {
         $public = $name -in @('msvc-oauth','msvc-gateway')
         if ([bool]$p.ingress.value.external -ne $public) { throw "Ingreso publico/interno inesperado: $name." }
         $container = $p.containers.value[0]
+        $imageSelection = $null
+        if (-not $StartOnly) {
+            try {
+                $app = @($existing | Where-Object name -eq $name)
+                if ($app.Count -gt 1) { throw "Aplicacion duplicada en Azure: $name" }
+                $imageSelection = Select-ServiceImage $name ($app | Select-Object -First 1) $p
+                $p | Add-Member -NotePropertyName containerImage -NotePropertyValue ([pscustomobject]@{value=$imageSelection.Image}) -Force
+                Write-Host ("Imagen de {0} ({1}): {2}" -f $name,$imageSelection.Source,$imageSelection.Image)
+            } catch { $imageIssues += $_.Exception.Message }
+        }
         $secretMap = @{}; $secretsFile = $null
         if ($name -like 'msvc-*') {
             $secretsFile = Join-Path $PSScriptRoot "secrets.$name.local.json"
@@ -221,8 +276,9 @@ try {
         [IO.File]::WriteAllText($runtimeFile, ($document | ConvertTo-Json -Depth 40), [Text.UTF8Encoding]::new($false))
         $runtimeFiles += $runtimeFile
         $script:plans[$name] = [pscustomobject]@{ Name=$name; Url=$url; HostName=$hostName; Db=$db;
-            Env=$envMap; SecretMap=$secretMap; RuntimeFile=$runtimeFile; SecretsFile=$secretsFile }
+            Env=$envMap; SecretMap=$secretMap; RuntimeFile=$runtimeFile; SecretsFile=$secretsFile; ImageSelection=$imageSelection }
     }
+    if ($imageIssues.Count -gt 0) { throw ($imageIssues -join "`n") }
     if ($script:plans['msvc-oauth'].SecretMap['oauth-client-secret'] -cne $script:plans['msvc-gateway'].SecretMap['oauth-client-secret']) { throw 'OAuth y Gateway tienen distintos oauth-client-secret.' }
     foreach ($name in @('msvc-customer','msvc-orders')) {
         if ($script:plans[$name].SecretMap['oauth-public-key'].Trim() -cne $script:plans['msvc-oauth'].SecretMap['oauth-public-key'].Trim()) { throw "La clave publica OAuth no coincide en $name." }
@@ -231,7 +287,6 @@ try {
     foreach ($plan in $script:plans.Values) {
         if ($plan.SecretMap.ContainsKey('redis-url') -and $plan.SecretMap['redis-url'] -cne $redisReference) { throw "La URL/clave Redis no coincide en $($plan.Name)." }
     }
-    $existing = @(Invoke-AzureJson @('containerapp','list','--resource-group',$resourceGroup))
     if ($StartOnly) {
         $absent = @($order | Where-Object { $_ -notin @($existing.name) })
         if ($absent.Count -gt 0) { throw ('StartOnly no crea servicios. Faltan: ' + ($absent -join ', ') + '. Ejecuta primero sin StartOnly.') }
@@ -285,6 +340,7 @@ try {
     foreach ($name in $order) {
         $plan = $script:plans[$name]
         if (-not $StartOnly) {
+            Assert-UnchangedImage $plan
             Write-Host "Desplegando $name (1 replica)..."
             Invoke-AzureJson (@('deployment','group','create') + $plan.DeployArguments) | Out-Null
         }

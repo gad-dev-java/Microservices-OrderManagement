@@ -37,7 +37,6 @@
       "value": [
         {
           "name": "msvc-products",
-          "image": "docker.io/kayron987/msvc-products:latest",
           "resources": {
             "cpu": 0.5,
             "memory": "1Gi"

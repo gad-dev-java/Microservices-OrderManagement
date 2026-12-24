@@ -46,7 +46,6 @@
       "value": [
         {
           "name": "eureka-server",
-          "image": "docker.io/kayron987/eureka-server:latest",
           "resources": {
             "cpu": 0.5,
             "memory": "1Gi"

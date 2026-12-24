@@ -37,7 +37,6 @@
       "value": [
         {
           "name": "msvc-details-order",
-          "image": "docker.io/kayron987/msvc-details-order:latest",
           "resources": {
             "cpu": 0.5,
             "memory": "1Gi"
