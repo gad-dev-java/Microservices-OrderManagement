@@ -1,0 +1,14 @@
+# Only loaded by the native Config Server inside the isolated E2E Compose project.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://msvc-oauth:9100
+      client:
+        registration:
+          client-gateway-app:
+            redirect-uri: http://msvc-gateway:8080/login/oauth2/code/client-gateway-app
+        provider:
+          spring:
+            issuer-uri: http://msvc-oauth:9100

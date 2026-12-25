@@ -34,3 +34,8 @@ replay_pid*
 
 # Local launcher process state and output
 /runtime/local-services/
+
+# Isolated end-to-end environment and generated reports
+/tests/e2e/.runtime/
+/tests/e2e/reports/
+/tests/e2e/__pycache__/

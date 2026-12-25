@@ -1,0 +1,177 @@
+x-app-env: &app-env
+  JAVA_TOOL_OPTIONS: -Xms48m -Xmx256m -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m
+  SPRING_PROFILES_ACTIVE: e2e
+  SPRING_DOCKER_COMPOSE_ENABLED: "false"
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  EUREKA_CLIENT_INITIALINSTANCEINFOREPLICATIONINTERVALSECONDS: "1"
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "2"
+  EUREKA_INSTANCE_LEASERENEWALINTERVALINSECONDS: "2"
+  SPRING_DATA_REDIS_HOST: redis
+  SPRING_DATA_REDIS_PORT: "6379"
+  SPRINGDOC_API_DOCS_ENABLED: "false"
+  SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+  MANAGEMENT_ENDPOINT_HEALTH_SHOWDETAILS: never
+
+x-app: &app
+  init: true
+  restart: "no"
+  healthcheck:
+    test: [CMD-SHELL, "wget -q -O - http://127.0.0.1:$${SERVER_PORT}/actuator/health | grep -q '\"status\":\"UP\"'"]
+    interval: 5s
+    timeout: 4s
+    start_period: 45s
+    retries: 60
+
+x-client-dependencies: &client-dependencies
+  config-server:
+    condition: service_healthy
+  eureka-server:
+    condition: service_healthy
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_PASSWORD: ${E2E_DB_PASSWORD:?Run the E2E preparation first}
+      E2E_DB_PASSWORD: ${E2E_DB_PASSWORD}
+      E2E_ADMIN_EMAIL: ${E2E_ADMIN_EMAIL}
+      E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD}
+    volumes:
+      - ./sql/init-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "PGPASSWORD=\"$${POSTGRES_PASSWORD}\" psql -h 127.0.0.1 -U postgres -d msvc-customers -Atqc 'SELECT 1' | grep -qx '1'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  redis:
+    image: redis:7.0-alpine
+    command: [redis-server, --save, "", --appendonly, "no"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  config-server:
+    <<: *app
+    build: ../../config-server
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8888"
+      SPRING_PROFILES_ACTIVE: native,e2e
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCHLOCATIONS: classpath:/config,file:/e2e-config
+    volumes:
+      - ./config:/e2e-config:ro
+  eureka-server:
+    <<: *app
+    build: ../../eureka-server
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8761"
+      EUREKA_HOSTNAME: eureka-server
+    depends_on:
+      config-server:
+        condition: service_healthy
+  msvc-customer:
+    <<: *app
+    build: ../../msvc-customer
+    environment:
+      <<: *app-env
+      SERVER_PORT: "18032"
+      EUREKA_HOSTNAME: msvc-customer
+      CUSTOMER_DB_URL: jdbc:postgresql://postgres:5432/msvc-customers
+      CUSTOMER_DB_USERNAME: customer_app
+      CUSTOMER_DB_PASSWORD: ${E2E_DB_PASSWORD}
+      SPRING_DATA_REDIS_DATABASE: "0"
+      OAUTH_PUBLIC_KEY: ${OAUTH_PUBLIC_KEY}
+    depends_on: *client-dependencies
+  msvc-products:
+    <<: *app
+    build: ../../msvc-products
+    environment:
+      <<: *app-env
+      SERVER_PORT: "18031"
+      EUREKA_HOSTNAME: msvc-products
+      PRODUCTS_DB_URL: jdbc:postgresql://postgres:5432/msvc-products
+      PRODUCTS_DB_USERNAME: products_app
+      PRODUCTS_DB_PASSWORD: ${E2E_DB_PASSWORD}
+      SPRING_DATA_REDIS_DATABASE: "1"
+    depends_on: *client-dependencies
+  msvc-orders:
+    <<: *app
+    build: ../../msvc-orders
+    environment:
+      <<: *app-env
+      SERVER_PORT: "18033"
+      EUREKA_HOSTNAME: msvc-orders
+      ORDERS_DB_URL: jdbc:postgresql://postgres:5432/msvc-orders
+      ORDERS_DB_USERNAME: orders_app
+      ORDERS_DB_PASSWORD: ${E2E_DB_PASSWORD}
+      SPRING_DATA_REDIS_DATABASE: "2"
+      OAUTH_PUBLIC_KEY: ${OAUTH_PUBLIC_KEY}
+    depends_on: *client-dependencies
+  msvc-details-order:
+    <<: *app
+    build: ../../msvc-details-order
+    environment:
+      <<: *app-env
+      SERVER_PORT: "18034"
+      EUREKA_HOSTNAME: msvc-details-order
+      DETAILS_ORDER_DB_URL: jdbc:postgresql://postgres:5432/msvc-details-order
+      DETAILS_ORDER_DB_USERNAME: details_order_app
+      DETAILS_ORDER_DB_PASSWORD: ${E2E_DB_PASSWORD}
+      SPRING_DATA_REDIS_DATABASE: "3"
+    depends_on: *client-dependencies
+  msvc-oauth:
+    <<: *app
+    build: ../../msvc-oauth
+    environment:
+      <<: *app-env
+      SERVER_PORT: "9100"
+      EUREKA_HOSTNAME: msvc-oauth
+      SPRING_DATA_REDIS_DATABASE: "4"
+      OAUTH_PUBLIC_KEY: ${OAUTH_PUBLIC_KEY}
+      OAUTH_PRIVATE_KEY: ${OAUTH_PRIVATE_KEY}
+      OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET}
+    depends_on:
+      <<: *client-dependencies
+      msvc-customer:
+        condition: service_healthy
+  msvc-gateway:
+    <<: *app
+    build: ../../msvc-gateway
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8080"
+      EUREKA_HOSTNAME: msvc-gateway
+      OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET}
+    depends_on:
+      <<: *client-dependencies
+      msvc-oauth:
+        condition: service_healthy
+  e2e:
+    image: python:3.13-alpine
+    profiles: [test]
+    read_only: true
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      E2E_ADMIN_EMAIL: ${E2E_ADMIN_EMAIL}
+      E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD}
+      E2E_CUSTOMER_EMAIL: ${E2E_CUSTOMER_EMAIL}
+      E2E_CUSTOMER_PASSWORD: ${E2E_CUSTOMER_PASSWORD}
+      OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET}
+    volumes:
+      - ./journey.py:/tests/journey.py:ro
+      - type: bind
+        source: ${E2E_REPORT_DIR}
+        target: /reports
+    tmpfs: [/tmp]
+    command: [python, /tests/journey.py]

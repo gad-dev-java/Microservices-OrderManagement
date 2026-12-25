@@ -1,0 +1,7 @@
+spring:
+  security:
+    oauth2:
+      authorizationserver:
+        issuer: http://msvc-oauth:9100
+client:
+  redirect-uri: http://msvc-gateway:8080/login/oauth2/code/client-gateway-app

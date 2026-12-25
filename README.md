@@ -293,3 +293,17 @@ en [Swagger UI local](http://localhost:8080/swagger-ui.html), con un selector de
 Gateway y los cuatro servicios usan el perfil `openapi-local` y `observability-local`.
 Consulta [arranque, URLs y uso de JWT](docs/OPENAPI-LOCAL.md). Las plantillas de Azure
 mantienen la documentacion desactivada.
+
+## Prueba E2E del flujo completo
+
+El workflow **E2E - Order Management** levanta los ocho servicios en Docker y valida
+registro/login OAuth, consulta de productos, creacion de pedido y detalle,
+actualizacion del total, permisos y cache. Se ejecuta en PR/push a `master` y manualmente.
+Usa credenciales temporales, no publica puertos y elimina su entorno al terminar.
+
+```powershell
+python tests/e2e/run.py
+```
+
+Requiere JDK 21, Python 3.11+ y Docker con Compose v2. Consulta
+[el flujo, reportes y configuracion del check obligatorio](tests/e2e/README.md).
