@@ -39,3 +39,10 @@ management:
   tracing:
     export:
       enabled: false
+
+# Documentation and its local proxy routes are opt-in.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

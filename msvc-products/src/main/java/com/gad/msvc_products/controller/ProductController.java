@@ -1,5 +1,11 @@
 package com.gad.msvc_products.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
+
 import com.gad.msvc_products.assembler.ProductModelAssembler;
 import com.gad.msvc_products.dto.DataResponse;
 import com.gad.msvc_products.dto.ProductDTO;
@@ -22,6 +28,7 @@ import java.math.BigDecimal;
 import static org.springframework.http.HttpStatus.OK;
 
 @Validated
+@Tag(name = "Products", description = "Operaciones de products")
 @RestController
 @RequestMapping("api/v1/products")
 @RequiredArgsConstructor
@@ -31,6 +38,12 @@ public class ProductController {
     private final ProductModelAssembler productModelAssembler;
 
     @GetMapping("/{uuid}")
+    @Operation(summary = "Consultar un producto", description = "Obtiene un producto mediante su UUID.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Producto encontrado"),
+            @ApiResponse(responseCode = "400", description = "UUID invalido"),
+            @ApiResponse(responseCode = "404", description = "Producto no encontrado")
+    })
     public ResponseEntity<DataResponse> getProductByUuid(@PathVariable @Pattern(regexp = Enums.PATTERN_REGEX, message = "Invalid UUID format")
                                                              @NotBlank(message = "Customer UUID cannot be empty") String uuid) {
         return ResponseEntity.ok().body(new DataResponse(
@@ -43,7 +56,12 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<DataResponse> getAllProductsByNameAndPriceAndStock(@PageableDefault(size = 5, sort = {"name"}) Pageable pageable,
+    @Operation(summary = "Buscar productos paginados", description = "Permite filtrar por nombre, precio y stock. Ejemplo: page=0, size=5, sort=name,asc.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pagina de productos"),
+            @ApiResponse(responseCode = "400", description = "Filtros invalidos")
+    })
+    public ResponseEntity<DataResponse> getAllProductsByNameAndPriceAndStock(@ParameterObject @PageableDefault(size = 5, sort = {"name"}) Pageable pageable,
                                                                              @RequestParam(required = false) @Size(message = "The size minimum is 0") String name,
                                                                              @RequestParam(required = false) @Min(value = 1, message = "The minimum price must be greater than 0") BigDecimal minPrice,
                                                                              @RequestParam(required = false) @Max(value = 10000, message = "The maximum price must be less than 10000") BigDecimal maxPrice,

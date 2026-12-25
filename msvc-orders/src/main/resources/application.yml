@@ -22,3 +22,10 @@ management:
   tracing:
     export:
       enabled: false
+
+# Documentation is opt-in through the openapi-local profile.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

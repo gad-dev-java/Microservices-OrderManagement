@@ -37,6 +37,59 @@ local es `http://localhost:8888`; el `application.yml` usa esa variable en su im
 
 ### Arranque en Windows
 
+Para levantar todo desde **PowerShell 7**, con JDK 21, Docker Desktop y tus `.env`
+completados, ejecuta desde la raiz del repositorio:
+
+```powershell
+.\scripts\Start-All.ps1
+```
+
+El lanzador inicia el Compose de observabilidad y espera a Prometheus, Grafana,
+Jaeger y su receptor OTLP. Luego inicia y espera salud `UP` en este orden:
+Config Server, Eureka, Customer, Products, Orders, Details Order, OAuth y Gateway.
+Antes de avanzar tambien confirma el registro de cada uno de los seis clientes
+`msvc-*` en Eureka. PostgreSQL y Redis los levanta el Compose de cada servicio
+mediante `Start-Service.ps1`, como en el arranque individual.
+
+Los procesos quedan en segundo plano, sin ventanas adicionales. Se mantienen los
+perfiles de `runtime/*.env`, incluido `openapi-local` en Gateway y los cuatro
+servicios de negocio. Los logs de cada arranque estan en `runtime/local-services/<fecha>/`,
+separados en `<servicio>.out.log` y `<servicio>.err.log`. Ese directorio completo,
+incluido el registro de PID, esta excluido de Git.
+
+Si alguno falla o excede el tiempo de espera, el lanzador no inicia los siguientes;
+los que ya arrancaron permanecen activos. Revisa sus logs, corrige el problema y
+repite el comando: reutiliza sus propios procesos sin duplicarlos. Si una instancia
+fue iniciada manualmente o desde IntelliJ, tambien la reutiliza cuando responde
+salud `UP` y sus metricas Prometheus contienen la etiqueta `application` esperada.
+No adopta su PID ni la termina con `-Stop`: sigue bajo el control de su terminal o
+IntelliJ. Para que el lanzador la gestione, detenla alli y repite el arranque.
+Si no puede confirmar salud e identidad, se detiene sin modificar ese proceso.
+Los puertos esperados son los habituales
+del proyecto (8888, 8761, 18032, 18031, 18033, 18034, 9100 y 8080).
+
+Para un primer arranque que requiera descargar dependencias puedes aumentar la
+espera por comprobacion, de 300 a 600 segundos:
+
+```powershell
+.\scripts\Start-All.ps1 -StartupTimeoutSeconds 600
+```
+
+Para detener los procesos creados por este lanzador, en orden inverso, y parar
+el Compose de observabilidad:
+
+```powershell
+.\scripts\Start-All.ps1 -Stop
+```
+
+La parada termina el arbol de procesos PowerShell/Maven/Java de cada servicio
+registrado, tras comprobar su PID, fecha y comando. Conserva los volumenes y no
+para los contenedores PostgreSQL/Redis. Cerrar la terminal o pulsar Ctrl+C una vez
+que el lanzador termino no detiene los procesos de segundo plano; usa `-Stop`.
+Este script trabaja solo en local y no ejecuta despliegues en Azure.
+
+Tambien puedes iniciar cada servicio individualmente:
+
 Necesitas JDK 21 y Docker Desktop en funcionamiento. Desde la raiz del repositorio,
 ejecuta cada servicio en una terminal PowerShell independiente:
 
@@ -232,3 +285,11 @@ Los `.env` son archivos de texto locales, no un almacen cifrado. Para un desplie
 puedes usar secretos montados como archivos con Spring `configtree:` o el gestor
 de secretos de tu plataforma. Externalizar los valores no los elimina del historial
 previo de Git; reemplaza las credenciales expuestas antes de usarlas en un entorno real.
+
+## Documentacion OpenAPI local
+
+Gateway centraliza las definiciones de Customer, Products, Orders y Details Order
+en [Swagger UI local](http://localhost:8080/swagger-ui.html), con un selector de API.
+Gateway y los cuatro servicios usan el perfil `openapi-local` y `observability-local`.
+Consulta [arranque, URLs y uso de JWT](docs/OPENAPI-LOCAL.md). Las plantillas de Azure
+mantienen la documentacion desactivada.

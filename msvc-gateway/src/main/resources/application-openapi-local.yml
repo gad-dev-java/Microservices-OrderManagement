@@ -1,0 +1,24 @@
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    persist-authorization: false
+    validator-url: ""
+    operations-sorter: method
+    tags-sorter: alpha
+    urls-primary-name: Products
+    urls:
+      - name: Customer
+        url: /openapi/customer
+      - name: Products
+        url: /openapi/products
+      - name: Orders
+        url: /openapi/orders
+      - name: Details Order
+        url: /openapi/details-order
+  paths-to-match:
+    - /__gateway_documentation_only__
+  show-actuator: false

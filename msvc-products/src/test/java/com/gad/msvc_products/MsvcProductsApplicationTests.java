@@ -1,5 +1,11 @@
 package com.gad.msvc_products;
 
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
@@ -17,9 +23,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @Testcontainers
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(RedisTestConfiguration.class)
 class MsvcProductsApplicationTests {
+    @Autowired
+    private MockMvc mvc;
+
 	@Container
 	@ServiceConnection
 	static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:15");
@@ -57,4 +67,13 @@ class MsvcProductsApplicationTests {
 				.isEqualTo(20L);
 	}
 
+
+    @Test
+    void documentationIsDisabledWithoutTheLocalProfile() throws Exception {
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
+        mvc.perform(get("/v3/api-docs.yaml")).andExpect(status().isNotFound());
+        mvc.perform(get("/v3/api-docs/swagger-config")).andExpect(status().isNotFound());
+        mvc.perform(get("/swagger-ui.html")).andExpect(status().isNotFound());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isNotFound());
+    }
 }

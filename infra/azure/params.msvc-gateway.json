@@ -105,6 +105,14 @@
                                                                             "value":  "observability-cloud"
                                                                         },
                                                                         {
+                                                                            "name": "SPRINGDOC_API_DOCS_ENABLED",
+                                                                            "value": "false"
+                                                                        },
+                                                                        {
+                                                                            "name": "SPRINGDOC_SWAGGER_UI_ENABLED",
+                                                                            "value": "false"
+                                                                        },
+                                                                        {
                                                                             "name":  "GRAFANA_CLOUD_OTLP_ENDPOINT",
                                                                             "value":  "https://otlp-gateway-prod-sa-east-1.grafana.net/otlp"
                                                                         },

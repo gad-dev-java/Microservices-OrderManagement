@@ -5,7 +5,9 @@ param(
         'msvc-orders', 'msvc-details-order', 'msvc-oauth', 'msvc-gateway')]
     [string]$Service,
 
-    [string]$EnvFile
+    [string]$EnvFile,
+
+    [switch]$OpenApi
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +45,20 @@ foreach ($line in Get-Content -LiteralPath $EnvFile -Encoding UTF8) {
         throw "Variable duplicada: $name en $EnvFile."
     }
     $settings[$name] = $value
+}
+
+if ($OpenApi) {
+    if ($Service -notin @('msvc-customer','msvc-products','msvc-orders','msvc-details-order','msvc-gateway')) {
+        throw 'OpenApi solo esta disponible para Gateway y los cuatro microservicios de negocio.'
+    }
+    $activeProfiles = if ($settings.ContainsKey('SPRING_PROFILES_ACTIVE')) {
+        $settings['SPRING_PROFILES_ACTIVE']
+    } else {
+        [Environment]::GetEnvironmentVariable('SPRING_PROFILES_ACTIVE', 'Process')
+    }
+    $profiles = @($activeProfiles -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ('observability-cloud' -in $profiles) { throw 'OpenApi es local; no lo combines con observability-cloud.' }
+    $settings['SPRING_PROFILES_ACTIVE'] = (@($profiles | Where-Object { $_ -ne 'openapi-local' }) + 'openapi-local') -join ','
 }
 
 # Spring Boot launches Compose for dependencies during local development.

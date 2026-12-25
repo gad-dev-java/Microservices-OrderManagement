@@ -22,6 +22,9 @@ updates:
         versions: ["[4.1,)"]
       - dependency-name: "org.springframework.cloud:spring-cloud-dependencies"
         versions: ["[2025.2,)"]
+      # springdoc 3.0.x corresponde a Spring Boot 4.0.x.
+      - dependency-name: "org.springdoc:*"
+        versions: ["[3.1,)"]
       # En una API 0.x, un cambio minor tambien puede requerir migracion.
       - dependency-name: "io.jsonwebtoken:*"
         versions: ["[0.14,)"]

@@ -47,6 +47,18 @@ class GatewaySecurityTest {
                 .expectHeader().valueMatches("Location", "https://auth\\.example\\.invalid/oauth2/authorize\\?.*");
     }
 
+
+    @Test
+    void documentationIsNotPublicWithoutTheLocalProfile() {
+        for (String path : new String[]{"/swagger-ui.html", "/webjars/swagger-ui/index.html",
+                "/v3/api-docs/swagger-config", "/openapi/customer", "/openapi/products",
+                "/openapi/orders", "/openapi/details-order"}) {
+            web.get().uri(path).accept(MediaType.APPLICATION_JSON).exchange()
+                    .expectStatus().isFound().expectHeader()
+                    .valueEquals("Location", "/oauth2/authorization/client-gateway-app");
+        }
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class OAuthTestConfiguration {
         @Bean

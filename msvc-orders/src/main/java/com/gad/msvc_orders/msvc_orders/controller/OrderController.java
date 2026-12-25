@@ -1,5 +1,12 @@
 package com.gad.msvc_orders.msvc_orders.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
 import com.gad.msvc_orders.msvc_orders.dto.DataResponse;
 import com.gad.msvc_orders.msvc_orders.dto.OrderDTO;
 import com.gad.msvc_orders.msvc_orders.service.OrderService;
@@ -23,6 +30,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Slf4j
 @RequestMapping("api/v1/orders")
+@Tag(name = "Orders", description = "Operaciones de orders")
 @RestController
 @RequiredArgsConstructor
 @Validated
@@ -30,7 +38,14 @@ public class OrderController {
     private final OrderService orderService;
 
     @PostMapping
-    public ResponseEntity<DataResponse> createOrder(@RequestHeader("Authorization") String bearerToken) {
+    @Operation(summary = "Crear un pedido para el cliente autenticado", description = "Extrae el UUID del cliente del JWT enviado mediante Authorize.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Pedido creado"),
+            @ApiResponse(responseCode = "400", description = "Solicitud invalida"),
+            @ApiResponse(responseCode = "401", description = "JWT no valido")
+    })
+    @SecurityRequirement(name = "bearerAuth")
+    public ResponseEntity<DataResponse> createOrder(@Parameter(hidden = true) @RequestHeader("Authorization") String bearerToken) {
         OrderDTO orderDTO = orderService.createOrder(bearerToken);
         URI location = URI.create("api/v1/orders/" + orderDTO.uuidOrder());
 
@@ -45,6 +60,12 @@ public class OrderController {
     }
 
     @GetMapping("/{uuid}")
+    @Operation(summary = "Consultar un pedido", description = "Obtiene un pedido mediante su UUID.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pedido encontrado"),
+            @ApiResponse(responseCode = "400", description = "UUID invalido"),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado")
+    })
     public ResponseEntity<DataResponse> getOrderByUuid(@PathVariable @Pattern(regexp = Enums.PATTERN_REGEX, message = "Invalid UUID format")
                                                      @NotBlank(message = "Customer UUID cannot be empty") String uuid) {
         return ResponseEntity.ok()
@@ -60,6 +81,13 @@ public class OrderController {
     @CircuitBreaker(name = "updateOrderCircuitBreaker", fallbackMethod = "updateOrderFallback")
     @Retry(name = "updateOrderRetry",  fallbackMethod = "updateOrderFallback")
     @PutMapping
+    @Operation(summary = "Actualizar el total de un pedido", description = "Asocia un detalle existente y recalcula el total del pedido.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Pedido actualizado"),
+            @ApiResponse(responseCode = "400", description = "UUID invalido"),
+            @ApiResponse(responseCode = "404", description = "Recurso no encontrado"),
+            @ApiResponse(responseCode = "503", description = "Servicio temporalmente no disponible")
+    })
     public ResponseEntity<DataResponse> updateOrder(@RequestParam @Pattern(regexp = Enums.PATTERN_REGEX, message = "Invalid UUID format")
                                                     @NotBlank(message = "Customer UUID cannot be empty") String uuidOrderDetail,
                                                     @RequestParam @Pattern(regexp = Enums.PATTERN_REGEX, message = "Invalid UUID format")
@@ -77,6 +105,12 @@ public class OrderController {
     }
 
     @DeleteMapping("/{uuid}")
+    @Operation(summary = "Eliminar un pedido", description = "Elimina el pedido identificado por UUID.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Pedido eliminado"),
+            @ApiResponse(responseCode = "400", description = "UUID invalido"),
+            @ApiResponse(responseCode = "404", description = "Pedido no encontrado")
+    })
     public ResponseEntity<Void> deleteOrder(@PathVariable @Pattern(regexp = Enums.PATTERN_REGEX, message = "Invalid UUID format")
                                             @NotBlank(message = "Customer UUID cannot be empty") String uuid) {
         orderService.deleteOrder(uuid);

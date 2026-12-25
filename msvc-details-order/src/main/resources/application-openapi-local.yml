@@ -1,0 +1,14 @@
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    persist-authorization: false
+    operations-sorter: method
+    tags-sorter: alpha
+  paths-to-match:
+    - /api/v1/**
+  show-actuator: false
+  override-with-generic-response: false

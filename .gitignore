@@ -32,3 +32,5 @@ replay_pid*
 
 /infra/azure/secrets.*.local.json
 
+# Local launcher process state and output
+/runtime/local-services/
