@@ -185,7 +185,8 @@ def oauth_token(email, password):
             require(bool(code), "OAuth returned no authorization code")
             SENSITIVE.add(code)
             break
-        require((target.scheme, target.netloc) == ("http", "msvc-oauth:9100"), "Unexpected OAuth redirect origin")
+        require((target.scheme, target.netloc) == (urllib.parse.urlsplit(OAUTH).scheme, urllib.parse.urlsplit(OAUTH).netloc),
+                "Unexpected OAuth redirect origin")
         url = location
     require(logged_in and code, "OAuth did not finish authorization")
     client_secret = urllib.parse.quote(os.environ["OAUTH_CLIENT_SECRET"], safe="")

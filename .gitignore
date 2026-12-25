@@ -39,3 +39,6 @@ replay_pid*
 /tests/e2e/.runtime/
 /tests/e2e/reports/
 /tests/e2e/__pycache__/
+
+# Python helpers used by the local documentation
+/scripts/__pycache__/
