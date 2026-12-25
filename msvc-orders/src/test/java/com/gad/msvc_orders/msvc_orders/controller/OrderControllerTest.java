@@ -8,6 +8,7 @@ import com.gad.msvc_orders.msvc_orders.exception.JwtDecodingException;
 import com.gad.msvc_orders.msvc_orders.exception.KeyFactoryCreationException;
 import com.gad.msvc_orders.msvc_orders.exception.OrderNotFoundException;
 import com.gad.msvc_orders.msvc_orders.service.OrderService;
+import com.gad.msvc_orders.msvc_orders.service.IdempotentOrderService;
 import com.gad.msvc_orders.msvc_orders.utils.UtilsMethods;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,6 +43,9 @@ class OrderControllerTest {
 
     @Mock
     private OrderService orderService;
+
+    @Mock
+    private IdempotentOrderService idempotentOrderService;
 
     @InjectMocks
     private OrderController orderController;

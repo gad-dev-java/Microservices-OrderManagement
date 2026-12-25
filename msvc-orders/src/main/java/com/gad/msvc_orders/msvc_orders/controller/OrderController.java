@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import com.gad.msvc_orders.msvc_orders.dto.DataResponse;
+import com.gad.msvc_orders.msvc_orders.dto.OrderCreationResult;
+import com.gad.msvc_orders.msvc_orders.service.IdempotentOrderService;
 import com.gad.msvc_orders.msvc_orders.dto.OrderDTO;
 import com.gad.msvc_orders.msvc_orders.service.OrderService;
 import com.gad.msvc_orders.msvc_orders.utils.Enums;
@@ -36,16 +38,25 @@ import static org.springframework.http.HttpStatus.*;
 @Validated
 public class OrderController {
     private final OrderService orderService;
+    private final IdempotentOrderService idempotentOrderService;
 
     @PostMapping
-    @Operation(summary = "Crear un pedido para el cliente autenticado", description = "Extrae el UUID del cliente del JWT enviado mediante Authorize.")
+    @Operation(summary = "Crear un pedido para el cliente autenticado", description = "Extrae el cliente del JWT. Con Idempotency-Key reutiliza la respuesta original de creación para ese cliente; sin la cabecera crea un pedido nuevo. Este POST no recibe cuerpo.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Pedido creado"),
             @ApiResponse(responseCode = "400", description = "Solicitud invalida"),
             @ApiResponse(responseCode = "401", description = "JWT no valido")
     })
     @SecurityRequirement(name = "bearerAuth")
-    public ResponseEntity<DataResponse> createOrder(@Parameter(hidden = true) @RequestHeader("Authorization") String bearerToken) {
+    public ResponseEntity<DataResponse> createOrder(
+            @Parameter(hidden = true) @RequestHeader("Authorization") String bearerToken,
+            @Parameter(description = "Clave por intención de creación, sensible a mayúsculas. Reutilizar en reintentos. De 1 a 128 letras, dígitos o . _ : -", example = "550e8400-e29b-41d4-a716-446655440000")
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        if (idempotencyKey != null) {
+            OrderCreationResult result = idempotentOrderService.createOrder(bearerToken, idempotencyKey);
+            return ResponseEntity.status(result.status())
+                    .location(URI.create(result.location())).body(result.body());
+        }
         OrderDTO orderDTO = orderService.createOrder(bearerToken);
         URI location = URI.create("api/v1/orders/" + orderDTO.uuidOrder());
 

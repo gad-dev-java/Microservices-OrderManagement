@@ -44,7 +44,7 @@ class OrderRepositoryTest {
 
     @Test
     void flywayCreatesSchema() {
-        assertEquals(1, jdbcTemplate.queryForObject(
+        assertEquals(2, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class));
         assertEquals("uuid", jdbcTemplate.queryForObject(
                 "SELECT data_type FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'uuid_order'", String.class));

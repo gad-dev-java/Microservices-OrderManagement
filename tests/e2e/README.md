@@ -17,14 +17,17 @@ eliminar su entorno.
 4. Consulta paginada de Products y lectura repetida del producto seleccionado.
 5. Rechazo de la creacion de un pedido sin autenticacion.
 6. Creacion del pedido con el UUID del cliente del token, estado `PENDING` y total cero.
-7. Rechazo con 403 cuando ese cliente intenta una consulta reservada a `ADMIN`.
-8. Login OAuth de un administrador distinto, creado solo como fixture E2E.
-9. Consulta del pedido inicial para comprobar su persistencia y llenar su cache.
-10. Creacion de un detalle de dos unidades; se comprueban pedido, producto y precio.
-11. Consulta repetida del detalle persistido.
-12. Actualizacion del total mediante `PUT /api/v1/orders`, usando el detalle creado.
-13. Lecturas repetidas que confirman propietario, total y estado actualizado,
+7. Reintento con la misma `Idempotency-Key`: misma respuesta y `Location` a traves del Gateway.
+8. Rechazo con 403 cuando ese cliente intenta una consulta reservada a `ADMIN`.
+9. Login OAuth de un administrador distinto, creado solo como fixture E2E.
+10. Consulta del pedido inicial para comprobar su persistencia y llenar su cache.
+11. Creacion de un detalle de dos unidades; se comprueban pedido, producto y precio.
+12. Consulta repetida del detalle persistido.
+13. Actualizacion del total mediante `PUT /api/v1/orders`, usando el detalle creado.
+14. Lecturas repetidas que confirman propietario, total y estado actualizado,
     incluyendo la invalidacion del valor inicial de la cache.
+15. Reintento del POST original despues de actualizar el pedido: conserva su respuesta
+    inicial y no modifica el estado ni el total actuales.
 
 El flujo respeta el contrato actual: crear el detalle y actualizar el pedido son
 dos llamadas distintas. El `PUT` deja el pedido en `DELIVERED` y calcula el total de
@@ -57,8 +60,9 @@ del repositorio Git remoto de configuracion. El perfil `git` de desarrollo/Azure
 se conserva.
 
 Las comprobaciones de salud y dependencias `service_healthy` controlan el arranque;
-el recorrido tambien espera los registros de Eureka. Solo se reintentan consultas
-de disponibilidad/descubrimiento, no las escrituras del pedido.
+el recorrido tambien espera los registros de Eureka. Se reintentan consultas
+de disponibilidad/descubrimiento. Los reintentos de creacion son comprobaciones
+explicitas con la misma `Idempotency-Key`, no una recuperacion que oculte errores.
 
 ## Ejecutarlo localmente
 

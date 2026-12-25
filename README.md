@@ -187,7 +187,8 @@ Los clientes registrados reciben `ROLE_USER`. Las consultas administrativas requ
 El flujo habilitado es Authorization Code; la E2E automatiza login, PKCE y canje del código.
 
 Consulta [los ejemplos del pedido y sus detalles](docs/API-EXAMPLES.md) para las
-peticiones autenticadas, respuestas esperadas y permisos.
+peticiones autenticadas, respuestas esperadas y permisos. La creación de pedidos
+admite [Idempotency-Key con PostgreSQL](docs/ORDER-IDEMPOTENCY.md) para evitar duplicados al reintentar.
 
 ![Swagger UI centralizado en Gateway, con Products seleccionado](docs/images/swagger-gateway.jpg)
 
@@ -200,7 +201,7 @@ python tests/e2e/run.py
 ```
 
 La prueba prepara credenciales temporales, compila el checkout y levanta los ocho
-servicios con datos aislados, sin publicar puertos. Ejecuta **13 comprobaciones**,
+servicios con datos aislados, sin publicar puertos. Ejecuta **15 comprobaciones**,
 incluidos permisos y caché, y elimina su entorno al terminar. No necesita preparar
 los `.env` de desarrollo ni las credenciales de Azure.
 
@@ -263,8 +264,9 @@ de observabilidad y despliegue detallan su configuración.
 | --- | --- |
 | [Desarrollo local](docs/LOCAL-DEVELOPMENT.md) | `.env`, perfiles, claves, puertos, IntelliJ y solución de problemas |
 | [Ejemplos de API](docs/API-EXAMPLES.md) | Permisos, peticiones y resultado del pedido |
+| [Idempotencia de pedidos](docs/ORDER-IDEMPOTENCY.md) | Claves por cliente, transacciones y pruebas de concurrencia/reintento |
 | [OpenAPI local](docs/OPENAPI-LOCAL.md) | Swagger central, cuatro definiciones y bloqueo en Azure |
-| [Prueba E2E](tests/e2e/README.md) | Entorno aislado, OAuth real, 13 comprobaciones y reports |
+| [Prueba E2E](tests/e2e/README.md) | Entorno aislado, OAuth real, 15 comprobaciones y reports |
 | [Observabilidad](infra/observability/README.md) | Prometheus, Grafana, Jaeger y dashboard |
 | [Despliegue Azure](infra/azure/README-all.md) | Plantillas, permisos de bases, imágenes versionadas y operación |
 | [Migraciones de datos](docs/MIGRATIONS.md) | Referencia de los cambios anteriores de MySQL/MongoDB a PostgreSQL |

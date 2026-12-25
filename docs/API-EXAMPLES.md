@@ -85,13 +85,28 @@ La página usa `data.content` y `data.page`; puedes añadir `name`, `minPrice`,
 ## 4. Crear el pedido
 
 ```powershell
-$pedido = Invoke-RestMethod -Method Post "$baseUrl/api/v1/orders" -Headers $userHeaders
+$pedidoHeaders = @{
+    Authorization = "Bearer $userToken"
+    'Idempotency-Key' = [guid]::NewGuid().ToString()
+}
+$pedido = Invoke-RestMethod -Method Post "$baseUrl/api/v1/orders" -Headers $pedidoHeaders
 $pedidoId = $pedido.data.uuid_order
 $pedido.data
 ```
 
 Respuesta: HTTP `201`, `status_order=PENDING`, `total_price=0` y `uuid_customer`
 igual al UUID del cliente incluido en el token. Este POST no necesita cuerpo JSON.
+
+Si se pierde la respuesta o falla la conexión, repite **con el mismo `$pedidoHeaders`**:
+
+```powershell
+$reintento = Invoke-RestMethod -Method Post "$baseUrl/api/v1/orders" -Headers $pedidoHeaders
+if ($reintento.data.uuid_order -ne $pedidoId) { throw 'Pedido duplicado.' }
+```
+
+Una nueva intención de compra necesita otra clave. La cabecera es opcional por
+compatibilidad: sin ella cada POST crea un pedido. Consulta el contrato, la
+concurrencia y las limitaciones en [Idempotencia de pedidos](ORDER-IDEMPOTENCY.md).
 
 ## 5. Crear un detalle con dos unidades
 

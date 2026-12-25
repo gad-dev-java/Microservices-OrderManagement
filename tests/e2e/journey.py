@@ -241,10 +241,16 @@ def journey():
         response = session.request("POST", GATEWAY + "/api/v1/orders")
         require(response[0] in (302, 401), "Anonymous order creation was not rejected")
     with step("Create an order owned by the authenticated customer"):
-        order = data_body(session.request("POST", GATEWAY + "/api/v1/orders", token=token), 201)
+        creation_headers = {"Idempotency-Key": secrets.token_hex(24)}
+        created = session.request("POST", GATEWAY + "/api/v1/orders", token=token, headers=creation_headers)
+        order = data_body(created, 201)
         order_uuid = order["uuid_order"]
         require(order["uuid_customer"] == customer_uuid, "Order owner mismatch")
         require(order["status_order"] == "PENDING" and order["total_price"] == 0, "Unexpected initial order")
+    with step("Retry order creation through Gateway with the same Idempotency-Key"):
+        replay = session.request("POST", GATEWAY + "/api/v1/orders", token=token, headers=creation_headers)
+        require(json_body(replay, 201) == json_body(created, 201), "Retry changed the original creation response")
+        require(replay[1].get("Location") == created[1].get("Location"), "Retry changed the order location")
     with step("Keep administrator-only reads protected from ROLE_USER"):
         response = session.request("GET", GATEWAY + "/api/v1/orders/" + order_uuid, token=token)
         require(response[0] == 403, "ROLE_USER unexpectedly accessed an administrator-only order read")
@@ -274,6 +280,13 @@ def journey():
             result = data_body(session.request("GET", GATEWAY + "/api/v1/orders/" + order_uuid, token=admin))
             require(result["uuid_customer"] == customer_uuid and result["status_order"] == "DELIVERED", "Final order identity/status mismatch")
             require(result["total_price"] == price * 2, "Final read returned a stale/incorrect order total")
+
+    with step("Replay creation after updating the order without reverting its current state"):
+        replay = session.request("POST", GATEWAY + "/api/v1/orders", token=token, headers=creation_headers)
+        require(json_body(replay, 201) == json_body(created, 201), "Replay did not preserve the creation snapshot")
+        persisted = data_body(session.request("GET", GATEWAY + "/api/v1/orders/" + order_uuid, token=admin))
+        require(persisted["status_order"] == "DELIVERED" and persisted["total_price"] == price * 2,
+                "Replay modified the existing order")
 
 
 def main():

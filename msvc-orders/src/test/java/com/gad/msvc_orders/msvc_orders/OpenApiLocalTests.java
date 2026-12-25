@@ -59,7 +59,9 @@ class OpenApiLocalTests {
     void documentsBearerAuthorizationWithoutADuplicateHeaderField() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(jsonPath("$.paths['/api/v1/orders'].post.security[0].bearerAuth").isArray())
-                .andExpect(jsonPath("$.paths['/api/v1/orders'].post.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/orders'].post.parameters.length()").value(1))
+                .andExpect(jsonPath("$.paths['/api/v1/orders'].post.parameters[0].name").value("Idempotency-Key"))
+                .andExpect(jsonPath("$.paths['/api/v1/orders'].post.parameters[0].required").value(false))
                 .andExpect(jsonPath("$.paths['/api/v1/orders/{uuid}'].get.security").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/v1/orders/{uuid}'].delete.responses['204']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/orders'].put.responses['503']").exists());
